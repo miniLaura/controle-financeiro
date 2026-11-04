@@ -63,6 +63,7 @@
           </div>
           <div class="cabecalho__usuario">
             <span class="usuario-nome" id="usuario-nome"></span>
+            <button class="botao-tema" onclick="alternarTema()" aria-label="Alternar tema">☀ Modo claro</button>
             <button class="botao-sair" onclick="sair()">Sair</button>
           </div>
         </div>
@@ -78,15 +79,15 @@
             <button class="botao-primario botao-primario--sm" type="submit">+ Criar mês</button>
           </form>
         </section>
-        <section class="secao-filtros">
-          <button class="filtro-btn filtro-btn--ativo" data-filtro="todos" onclick="aplicarFiltro('todos')">Todos</button>
-          <button class="filtro-btn filtro-btn--positivo" data-filtro="positivo" onclick="aplicarFiltro('positivo')">● Positivos</button>
-          <button class="filtro-btn filtro-btn--critico" data-filtro="critico" onclick="aplicarFiltro('critico')">● Negativos</button>
-          <button class="filtro-btn filtro-btn--entrada" data-filtro="comEntrada" onclick="aplicarFiltro('comEntrada')">↑ Com entradas</button>
-          <button class="filtro-btn filtro-btn--saida" data-filtro="maisSaida" onclick="aplicarFiltro('maisSaida')">↓ Mais saídas</button>
-        </section>
         <section class="secao-lista">
-          <h2 class="secao__titulo">Seus Meses</h2>
+          <div class="secao__titulo-wrap">
+            <h2 class="secao__titulo">Seus Meses</h2>
+            <button class="botao-historico" onclick="abrirHistoricoAtividades(true)">⊙ Histórico geral</button>
+          </div>
+          <div class="barra-pesquisa">
+            <label class="sr-only" for="busca-meses">Pesquisar meses</label>
+            <input class="formulario__input" type="search" id="busca-meses" placeholder="⌕ Pesquisar meses..." autocomplete="off" />
+          </div>
           <div class="grid-meses" id="grid-meses">
             <p class="lista-transacoes__vazia">Nenhum mês criado ainda. Crie um acima. ✦</p>
           </div>
@@ -108,6 +109,7 @@
           </div>
           <div class="cabecalho__usuario">
             <span class="usuario-nome" id="usuario-nome-2"></span>
+            <button class="botao-tema" onclick="alternarTema()" aria-label="Alternar tema">☀ Modo claro</button>
             <button class="botao-sair" onclick="sair()">Sair</button>
           </div>
         </div>
@@ -139,7 +141,10 @@
             </div>
             <div class="formulario__grupo">
               <label class="formulario__label" for="valor">Valor (R$)</label>
-              <input class="formulario__input" type="number" id="valor" placeholder="0,00" step="0.01" min="0.01" required />
+              <div class="campo-calculadora">
+                <input class="formulario__input" type="number" id="valor" placeholder="0,00" step="0.01" min="0.01" required />
+                <button class="botao-calculadora" type="button" onclick="abrirCalculadora('valor')" aria-label="Abrir calculadora">🧮</button>
+              </div>
             </div>
             <div class="formulario__grupo">
               <label class="formulario__label">Tipo</label>
@@ -162,9 +167,21 @@
         </section>
         <section class="secao-lista">
           <div class="secao__titulo-wrap">
-          <h2 class="secao__titulo">Histórico</h2>
-          <button class="botao-historico" onclick="abrirHistoricoAtividades()">⊙ Ver atividades</button>
-        </div>
+            <h2 class="secao__titulo">Histórico</h2>
+            <button class="botao-historico" onclick="abrirHistoricoAtividades(false)">⊙ Ver atividades</button>
+          </div>
+          <div class="filtros-historico">
+            <label class="sr-only" for="busca-transacoes">Pesquisar lançamentos</label>
+            <input class="formulario__input" type="search" id="busca-transacoes" placeholder="⌕ Pesquisar lançamentos..." autocomplete="off" />
+            <label class="campo-data">
+              <span>De</span>
+              <input class="formulario__input" type="date" id="data-inicio-transacoes" aria-label="Data inicial dos lançamentos" />
+            </label>
+            <label class="campo-data">
+              <span>Até</span>
+              <input class="formulario__input" type="date" id="data-fim-transacoes" aria-label="Data final dos lançamentos" />
+            </label>
+          </div>
           <ul class="lista-transacoes" id="lista-transacoes">
             <li class="lista-transacoes__vazia">Nenhuma transação ainda. ✦</li>
           </ul>
@@ -186,7 +203,10 @@
           </div>
           <div class="formulario__grupo">
             <label class="formulario__label" for="edit-valor">Valor (R$)</label>
-            <input class="formulario__input" type="number" id="edit-valor" placeholder="0,00" step="0.01" min="0.01" />
+            <div class="campo-calculadora">
+              <input class="formulario__input" type="number" id="edit-valor" placeholder="0,00" step="0.01" min="0.01" />
+              <button class="botao-calculadora" type="button" onclick="abrirCalculadora('edit-valor')" aria-label="Abrir calculadora">🧮</button>
+            </div>
           </div>
           <div class="formulario__grupo">
             <label class="formulario__label">Tipo</label>
@@ -280,10 +300,22 @@
     <div class="modal-overlay modal-overlay--escondida" id="modal-historico-atividades">
       <div class="modal modal--largo">
         <div class="modal__header">
-          <h3 class="modal__titulo">⊙ Histórico de Atividades</h3>
+          <h3 class="modal__titulo" id="titulo-historico">⊙ Histórico de Atividades</h3>
           <button class="modal__fechar" onclick="fecharHistoricoAtividades()">✕</button>
         </div>
         <div class="modal__body modal__body--logs">
+          <div class="filtros-historico filtros-historico--modal">
+            <label class="sr-only" for="busca-atividades">Pesquisar atividades</label>
+            <input class="formulario__input" type="search" id="busca-atividades" placeholder="⌕ Pesquisar atividades..." autocomplete="off" />
+            <label class="campo-data">
+              <span>De</span>
+              <input class="formulario__input" type="date" id="data-inicio-atividades" aria-label="Data inicial das atividades" />
+            </label>
+            <label class="campo-data">
+              <span>Até</span>
+              <input class="formulario__input" type="date" id="data-fim-atividades" aria-label="Data final das atividades" />
+            </label>
+          </div>
           <div class="lista-logs" id="lista-logs"></div>
         </div>
         <div class="modal__footer">
@@ -292,7 +324,41 @@
       </div>
     </div>
 
-    
+    <div class="modal-overlay modal-overlay--escondida" id="modal-calculadora">
+      <div class="modal modal--calculadora">
+        <div class="modal__header">
+          <h3 class="modal__titulo">Calculadora</h3>
+          <button class="modal__fechar" onclick="fecharCalculadora()" aria-label="Fechar calculadora">✕</button>
+        </div>
+        <div class="modal__body">
+          <input class="formulario__input calculadora__visor" type="text" id="calculadora-expressao" aria-label="Expressão da calculadora" autocomplete="off" />
+          <div class="calculadora__teclas">
+            <button type="button" onclick="usarTeclaCalculadora('7')">7</button>
+            <button type="button" onclick="usarTeclaCalculadora('8')">8</button>
+            <button type="button" onclick="usarTeclaCalculadora('9')">9</button>
+            <button type="button" onclick="usarTeclaCalculadora('/')">÷</button>
+            <button type="button" onclick="usarTeclaCalculadora('4')">4</button>
+            <button type="button" onclick="usarTeclaCalculadora('5')">5</button>
+            <button type="button" onclick="usarTeclaCalculadora('6')">6</button>
+            <button type="button" onclick="usarTeclaCalculadora('*')">×</button>
+            <button type="button" onclick="usarTeclaCalculadora('1')">1</button>
+            <button type="button" onclick="usarTeclaCalculadora('2')">2</button>
+            <button type="button" onclick="usarTeclaCalculadora('3')">3</button>
+            <button type="button" onclick="usarTeclaCalculadora('-')">−</button>
+            <button type="button" onclick="usarTeclaCalculadora('0')">0</button>
+            <button type="button" onclick="usarTeclaCalculadora('.')">.</button>
+            <button type="button" onclick="limparCalculadora()">C</button>
+            <button type="button" onclick="usarTeclaCalculadora('+')">+</button>
+          </div>
+          <p class="auth-erro" id="erro-calculadora"></p>
+        </div>
+        <div class="modal__footer">
+          <button class="botao-secundario" onclick="fecharCalculadora()">Cancelar</button>
+          <button class="botao-primario" onclick="confirmarCalculadora()">Usar resultado</button>
+        </div>
+      </div>
+    </div>
+
 
     <div class="modal-overlay modal-overlay--escondida" id="modal-meta">
       <div class="modal">

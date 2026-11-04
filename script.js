@@ -40,12 +40,11 @@ const estado = {
   transacaoAbatendo:    null,
   transacaoEditando:    null,
   mesesDisponiveis:     [],
-  filtroAtivo:          'todos',
-  metaMes:              null,
-  transacaoEditando:    null,
-  transacaoAbatendo:    null,
+  buscaMeses:           '',
+  mesesResultadosBusca: null,
   logsPagina:           [],
-  logsUnsubscribe:      null,
+  historicoGlobal:      false,
+  metaMes:              null,
 };
 
 const el = {
@@ -65,6 +64,7 @@ const el = {
   usuarioNome2:    document.getElementById('usuario-nome-2'),
   formNovoMes:     document.getElementById('form-novo-mes'),
   nomeMes:         document.getElementById('nome-mes'),
+  buscaMeses:      document.getElementById('busca-meses'),
   gridMeses:       document.getElementById('grid-meses'),
   btnVerMais:      document.getElementById('btn-ver-mais'),
   tituloMesAtual:  document.getElementById('titulo-mes-atual'),
@@ -90,14 +90,146 @@ const el = {
   modalEdicao:     document.getElementById('modal-edicao'),
   editDescricao:   document.getElementById('edit-descricao'),
   editValor:       document.getElementById('edit-valor'),
-  erroEdicao:         document.getElementById('erro-edicao'),
+  erroEdicao:      document.getElementById('erro-edicao'),
   modalHistoricoAtiv: document.getElementById('modal-historico-atividades'),
   listaLogs:          document.getElementById('lista-logs'),
+  buscaTransacoes: document.getElementById('busca-transacoes'),
+  dataInicioTransacoes: document.getElementById('data-inicio-transacoes'),
+  dataFimTransacoes: document.getElementById('data-fim-transacoes'),
+  buscaAtividades: document.getElementById('busca-atividades'),
+  dataInicioAtividades: document.getElementById('data-inicio-atividades'),
+  dataFimAtividades: document.getElementById('data-fim-atividades'),
+  modalCalculadora: document.getElementById('modal-calculadora'),
+  calculadoraExpressao: document.getElementById('calculadora-expressao'),
+  erroCalculadora: document.getElementById('erro-calculadora'),
 };
 
 function fmt(valor) {
   return valor.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 }
+
+function escaparHtml(valor) {
+  return String(valor).replace(/[&<>"']/g, caractere => ({
+    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
+  })[caractere]);
+}
+
+function dataDaTransacao(valor) {
+  if (!valor) return null;
+  const data = typeof valor.toDate === 'function' ? valor.toDate() : new Date(valor);
+  return Number.isNaN(data.getTime()) ? null : data;
+}
+
+function dataLocalISO(data) {
+  if (!data) return '';
+  const ano = data.getFullYear();
+  const mes = String(data.getMonth() + 1).padStart(2, '0');
+  const dia = String(data.getDate()).padStart(2, '0');
+  return `${ano}-${mes}-${dia}`;
+}
+
+function dentroDoPeriodo(data, inicio, fim) {
+  const dataISO = dataLocalISO(data);
+  return Boolean(dataISO) && (!inicio || dataISO >= inicio) && (!fim || dataISO <= fim);
+}
+
+function aplicarTema(tema) {
+  document.body.dataset.tema = tema;
+  localStorage.setItem('tema-controle-financeiro', tema);
+  document.querySelectorAll('.botao-tema').forEach(botao => {
+    botao.textContent = tema === 'claro' ? '☾ Modo escuro' : '☀ Modo claro';
+  });
+}
+
+window.alternarTema = function() {
+  aplicarTema(document.body.dataset.tema === 'claro' ? 'escuro' : 'claro');
+};
+
+aplicarTema(localStorage.getItem('tema-controle-financeiro') === 'claro' ? 'claro' : 'escuro');
+
+let campoCalculadoraAtual = null;
+
+window.abrirCalculadora = function(campoId) {
+  campoCalculadoraAtual = document.getElementById(campoId);
+  el.calculadoraExpressao.value = campoCalculadoraAtual.value || '';
+  el.erroCalculadora.textContent = '';
+  el.modalCalculadora.classList.remove('modal-overlay--escondida');
+  setTimeout(() => el.calculadoraExpressao.focus(), 50);
+};
+
+window.fecharCalculadora = function() {
+  el.modalCalculadora.classList.add('modal-overlay--escondida');
+  campoCalculadoraAtual = null;
+};
+
+window.usarTeclaCalculadora = function(tecla) {
+  el.calculadoraExpressao.value += tecla;
+  el.calculadoraExpressao.focus();
+};
+
+window.limparCalculadora = function() {
+  el.calculadoraExpressao.value = '';
+  el.erroCalculadora.textContent = '';
+  el.calculadoraExpressao.focus();
+};
+
+function calcularExpressao(expressao) {
+  const normalizada = expressao.replace(/\s+/g, '').replace(/,/g, '.');
+  const tokens = normalizada.match(/(?:\d+(?:\.\d*)?|\.\d+|[()+\-*/])/g) || [];
+  if (!normalizada || tokens.join('') !== normalizada) throw new Error('Expressão inválida.');
+  let posicao = 0;
+  const primario = () => {
+    const token = tokens[posicao++];
+    if (token === '+' || token === '-') {
+      const valor = primario();
+      return token === '-' ? -valor : valor;
+    }
+    if (token === '(') {
+      const valor = soma();
+      if (tokens[posicao++] !== ')') throw new Error('Parênteses incompletos.');
+      return valor;
+    }
+    if (token === undefined || !/^(?:\d+(?:\.\d*)?|\.\d+)$/.test(token)) {
+      throw new Error('Expressão inválida.');
+    }
+    return Number(token);
+  };
+  const produto = () => {
+    let valor = primario();
+    while (tokens[posicao] === '*' || tokens[posicao] === '/') {
+      const operacao = tokens[posicao++];
+      const proximo = primario();
+      valor = operacao === '*' ? valor * proximo : valor / proximo;
+    }
+    return valor;
+  };
+  const soma = () => {
+    let valor = produto();
+    while (tokens[posicao] === '+' || tokens[posicao] === '-') {
+      const operacao = tokens[posicao++];
+      const proximo = produto();
+      valor = operacao === '+' ? valor + proximo : valor - proximo;
+    }
+    return valor;
+  };
+  const resultado = soma();
+  if (posicao !== tokens.length || !Number.isFinite(resultado)) {
+    throw new Error('Confira a expressão e tente novamente.');
+  }
+  return resultado;
+}
+
+window.confirmarCalculadora = function() {
+  if (!campoCalculadoraAtual) return;
+  try {
+    const resultado = calcularExpressao(el.calculadoraExpressao.value);
+    campoCalculadoraAtual.value = resultado.toFixed(2);
+    campoCalculadoraAtual.dispatchEvent(new Event('input', { bubbles: true }));
+    fecharCalculadora();
+  } catch (erro) {
+    el.erroCalculadora.textContent = erro.message;
+  }
+};
 
 function traduzirErro(codigo) {
   const erros = {
@@ -218,6 +350,10 @@ function escutarMeses(uid) {
       estado.mesesCarregados  = snapshot.docs.map(d => ({ id: d.id, ...d.data() }));
       estado.ultimoDocMes     = snapshot.docs[snapshot.docs.length - 1] || null;
       estado.mesesDisponiveis = [...estado.mesesCarregados];
+      if (estado.mesesResultadosBusca) {
+        const mesesAtuais = new Map(estado.mesesCarregados.map(mes => [mes.id, mes]));
+        estado.mesesResultadosBusca = estado.mesesResultadosBusca.map(mes => mesesAtuais.get(mes.id) || mes);
+      }
       renderizarGridMeses();
       atualizarBotaoVerMais(snapshot.docs.length);
     });
@@ -240,7 +376,7 @@ window.carregarMaisMeses = async function() {
 };
 
 function atualizarBotaoVerMais(qtdRetornada) {
-  el.btnVerMais.style.display = qtdRetornada >= MESES_POR_PAGINA ? 'block' : 'none';
+  el.btnVerMais.style.display = !estado.buscaMeses.trim() && qtdRetornada >= MESES_POR_PAGINA ? 'block' : 'none';
 }
 
 const cacheTotais = {};
@@ -249,16 +385,19 @@ function escutarTotaisMes(uid, mesId) {
   if (estado.unsubListenersMeses[mesId]) return;
   const q = query(colTransacoes(uid, mesId), orderBy('criadoEm', 'desc'));
   estado.unsubListenersMeses[mesId] = onSnapshot(q, (snap) => {
-    let entradas = 0, saidas = 0;
-    snap.forEach(d => {
-      const t = d.data();
-      const v = t.valorRestante !== undefined ? t.valorRestante : t.valor;
-      if (t.tipo === 'entrada') entradas += v;
-      else                      saidas   += v;
-    });
-    cacheTotais[mesId] = { entradas, saidas, saldo: entradas - saidas };
+    cacheTotais[mesId] = calcularTotais(snap.docs.map(d => d.data()));
     atualizarCardMes(mesId);
   });
+}
+
+function calcularTotais(transacoes) {
+  let entradas = 0, saidas = 0;
+  transacoes.forEach(transacao => {
+    const valor = transacao.valorRestante !== undefined ? transacao.valorRestante : transacao.valor;
+    if (transacao.tipo === 'entrada') entradas += valor;
+    else                               saidas += valor;
+  });
+  return { entradas, saidas, saldo: entradas - saidas };
 }
 
 function atualizarCardMes(mesId) {
@@ -283,9 +422,9 @@ function htmlCardMes(mes, totais) {
   };
   return `
     <div class="card-mes card-mes--${status}" data-mes-id="${mes.id}"
-         onclick="abrirMes('${mes.id}', '${mes.nome.replace(/'/g, "\\'")}')">
+         onclick="abrirMes('${mes.id}')">
       <div class="card-mes__header">
-        <span class="card-mes__nome">${mes.nome}</span>
+        <span class="card-mes__nome">${escaparHtml(mes.nome)}</span>
         ${badges[status]}
       </div>
       <div class="card-mes__linha">
@@ -297,22 +436,10 @@ function htmlCardMes(mes, totais) {
         <span style="color:var(--cor-saida)">${fmt(saidas)}</span>
       </div>
       <div class="card-mes__saldo">${fmt(saldo)}</div>
+      <button class="card-mes__editar" onclick="editarMes(event,'${mes.id}')" title="Editar nome do mês" aria-label="Editar nome do mês">✎</button>
       <button class="card-mes__remover" onclick="removerMes(event,'${mes.id}')" title="Remover mês">✕</button>
     </div>
   `;
-}
-
-function filtrarMeses(meses) {
-  const f = estado.filtroAtivo;
-  if (f === 'todos') return meses;
-  return meses.filter(mes => {
-    const t = cacheTotais[mes.id] || { entradas: 0, saidas: 0, saldo: 0 };
-    if (f === 'positivo')    return t.saldo > 0;
-    if (f === 'critico')     return t.saldo < 0;
-    if (f === 'comEntrada')  return t.entradas > 0;
-    if (f === 'maisSaida')   return t.saidas > t.entradas;
-    return true;
-  });
 }
 
 function renderizarGridMeses() {
@@ -321,15 +448,19 @@ function renderizarGridMeses() {
 
   estado.mesesCarregados.forEach(mes => escutarTotaisMes(uid, mes.id));
 
-  const filtrados = filtrarMeses(estado.mesesCarregados);
+  const termo = estado.buscaMeses.trim().toLocaleLowerCase('pt-BR');
+  const meses = estado.mesesResultadosBusca || estado.mesesCarregados;
+  const filtrados = meses.filter(mes =>
+    String(mes.nome || '').toLocaleLowerCase('pt-BR').includes(termo)
+  );
 
-  if (estado.mesesCarregados.length === 0) {
+  if (meses.length === 0 && !termo) {
     el.gridMeses.innerHTML = '<p class="lista-transacoes__vazia">Nenhum mês criado ainda. Crie um acima. ✦</p>';
     return;
   }
 
   if (filtrados.length === 0) {
-    el.gridMeses.innerHTML = '<p class="lista-transacoes__vazia">Nenhum mês encontrado com esse filtro. ✦</p>';
+    el.gridMeses.innerHTML = '<p class="lista-transacoes__vazia">Nenhum mês encontrado com essa pesquisa. ✦</p>';
     return;
   }
 
@@ -339,13 +470,46 @@ function renderizarGridMeses() {
   }).join('');
 }
 
-window.aplicarFiltro = function(filtro) {
-  estado.filtroAtivo = filtro;
-  document.querySelectorAll('.filtro-btn').forEach(btn => {
-    btn.classList.toggle('filtro-btn--ativo', btn.dataset.filtro === filtro);
-  });
-  renderizarGridMeses();
-};
+let timerBuscaMeses = null;
+let requisicaoBuscaMeses = 0;
+
+el.buscaMeses.addEventListener('input', () => {
+  estado.buscaMeses = el.buscaMeses.value;
+  const termo = estado.buscaMeses.trim();
+  const requisicao = ++requisicaoBuscaMeses;
+  clearTimeout(timerBuscaMeses);
+  if (!termo) {
+    estado.mesesResultadosBusca = null;
+    renderizarGridMeses();
+    atualizarBotaoVerMais(estado.mesesCarregados.length);
+    return;
+  }
+  el.btnVerMais.style.display = 'none';
+  el.gridMeses.innerHTML = '<p class="lista-transacoes__vazia">Pesquisando meses...</p>';
+  timerBuscaMeses = setTimeout(async () => {
+    try {
+      const { uid } = estado.usuarioAtual;
+      const snap = await getDocs(colMeses(uid));
+      if (requisicao !== requisicaoBuscaMeses) return;
+      const pesquisa = termo.toLocaleLowerCase('pt-BR');
+      const resultados = snap.docs
+        .map(d => ({ id: d.id, ...d.data() }))
+        .filter(mes => String(mes.nome || '').toLocaleLowerCase('pt-BR').includes(pesquisa));
+      await Promise.all(resultados.map(async mes => {
+        const transacoes = await getDocs(colTransacoes(uid, mes.id));
+        cacheTotais[mes.id] = calcularTotais(transacoes.docs.map(d => d.data()));
+      }));
+      if (requisicao !== requisicaoBuscaMeses) return;
+      estado.mesesResultadosBusca = resultados;
+      renderizarGridMeses();
+    } catch (erro) {
+      console.error('Não foi possível pesquisar os meses.', erro);
+      if (requisicao === requisicaoBuscaMeses) {
+        el.gridMeses.innerHTML = '<p class="lista-transacoes__vazia">Não foi possível pesquisar os meses. Tente novamente.</p>';
+      }
+    }
+  }, 250);
+});
 
 el.formNovoMes.addEventListener('submit', async (e) => {
   e.preventDefault();
@@ -355,6 +519,30 @@ el.formNovoMes.addEventListener('submit', async (e) => {
   await addDoc(colMeses(uid), { nome, criadoEm: new Date().toISOString(), ultimaEdicao: serverTimestamp() });
   el.nomeMes.value = '';
 });
+
+window.editarMes = async function(event, mesId) {
+  event.stopPropagation();
+  const mes = estado.mesesCarregados.find(item => item.id === mesId)
+    || estado.mesesResultadosBusca?.find(item => item.id === mesId);
+  if (!mes) return;
+  const nome = prompt('Novo nome do mês:', mes.nome);
+  if (nome === null) return;
+  const novoNome = nome.trim();
+  if (!novoNome) {
+    alert('O nome do mês não pode ficar vazio.');
+    return;
+  }
+  await updateDoc(docMes(estado.usuarioAtual.uid, mesId), {
+    nome: novoNome,
+    ultimaEdicao: serverTimestamp(),
+  });
+  mes.nome = novoNome;
+  renderizarGridMeses();
+  if (estado.mesAtualId === mesId) {
+    estado.mesAtualNome = novoNome;
+    el.tituloMesAtual.textContent = novoNome;
+  }
+};
 
 window.removerMes = async function(event, mesId) {
   event.stopPropagation();
@@ -366,12 +554,20 @@ window.removerMes = async function(event, mesId) {
   }
   delete cacheTotais[mesId];
   await deleteDoc(docMes(uid, mesId));
+  if (estado.mesesResultadosBusca) {
+    estado.mesesResultadosBusca = estado.mesesResultadosBusca.filter(mes => mes.id !== mesId);
+    renderizarGridMeses();
+  }
 };
 
-window.abrirMes = function(mesId, mesNome) {
+window.abrirMes = function(mesId) {
+  const mes = estado.mesesCarregados.find(item => item.id === mesId)
+    || estado.mesesResultadosBusca?.find(item => item.id === mesId)
+    || estado.mesesDisponiveis.find(item => item.id === mesId);
+  if (!mes) return;
   estado.mesAtualId   = mesId;
-  estado.mesAtualNome = mesNome;
-  el.tituloMesAtual.textContent = mesNome;
+  estado.mesAtualNome = mes.nome;
+  el.tituloMesAtual.textContent = mes.nome;
   mostrarTela('tela-lancamentos');
   escutarTransacoes();
 };
@@ -474,7 +670,7 @@ window.abrirModalMultiMes = function() {
     : estado.mesesDisponiveis.map(m => `
         <label class="checkbox-mes">
           <input type="checkbox" name="mes-check" value="${m.id}" />
-          <span>${m.nome}</span>
+          <span>${escaparHtml(m.nome)}</span>
         </label>`).join('');
   el.modalMultiMes.classList.remove('modal-overlay--escondida');
 };
@@ -561,15 +757,28 @@ function renderizarLista() {
     el.lista.innerHTML = '<li class="lista-transacoes__vazia">Nenhuma transação ainda. Adicione uma acima. ✦</li>';
     return;
   }
-  el.lista.innerHTML = estado.transacoes.map(t => {
+  const termo = el.buscaTransacoes.value.trim().toLocaleLowerCase('pt-BR');
+  const inicio = el.dataInicioTransacoes.value;
+  const fim = el.dataFimTransacoes.value;
+  const filtradas = estado.transacoes.filter(t => {
+    const correspondeBusca = String(t.descricao || '').toLocaleLowerCase('pt-BR').includes(termo);
+    return correspondeBusca && dentroDoPeriodo(dataDaTransacao(t.criadoEm), inicio, fim);
+  });
+  if (filtradas.length === 0) {
+    el.lista.innerHTML = '<li class="lista-transacoes__vazia">Nenhum lançamento encontrado para esses critérios. ✦</li>';
+    return;
+  }
+  el.lista.innerHTML = filtradas.map(t => {
     const vr      = t.valorRestante !== undefined ? t.valorRestante : t.valor;
     const abatido = vr < t.valor;
     const sinal   = t.tipo === 'entrada' ? '+' : '-';
     const cls     = t.tipo === 'entrada' ? 'transacao--entrada' : 'transacao--saida';
+    const data = dataDaTransacao(t.criadoEm);
     return `
       <li class="transacao ${cls}">
         <div class="transacao__info">
-          <span class="transacao__descricao">${t.descricao}</span>
+          <span class="transacao__descricao">${escaparHtml(t.descricao)}</span>
+          ${data ? `<span class="transacao__data">${data.toLocaleDateString('pt-BR')}</span>` : ''}
           ${abatido ? `<span class="transacao__abatido">Restante: ${fmt(vr)} de ${fmt(t.valor)}</span>` : ''}
         </div>
         <span class="transacao__valor">${sinal} ${fmt(vr)}</span>
@@ -582,6 +791,12 @@ function renderizarLista() {
   }).join('');
 }
 
+[
+  el.buscaTransacoes,
+  el.dataInicioTransacoes,
+  el.dataFimTransacoes,
+].forEach(campo => campo.addEventListener('input', renderizarLista));
+
 function atualizarResumo() {
   const entradas = estado.transacoes.filter(t => t.tipo === 'entrada').reduce((a, t) => a + (t.valorRestante !== undefined ? t.valorRestante : t.valor), 0);
   const saidas   = estado.transacoes.filter(t => t.tipo === 'saida').reduce((a, t) => a + (t.valorRestante !== undefined ? t.valorRestante : t.valor), 0);
@@ -592,36 +807,81 @@ function atualizarResumo() {
   el.cardSaldo.classList.toggle('saldo-negativo', saldo < 0);
 }
 
-window.abrirHistoricoAtividades = async function() {
+window.abrirHistoricoAtividades = async function(global = false) {
+  estado.historicoGlobal = global;
+  document.getElementById('titulo-historico').textContent = global
+    ? '⊙ Histórico geral'
+    : `⊙ Atividades · ${estado.mesAtualNome}`;
   el.modalHistoricoAtiv.classList.remove('modal-overlay--escondida');
   el.listaLogs.innerHTML = '<p style="color:var(--cor-texto-suave);font-size:.85rem;text-align:center;padding:1rem">Carregando...</p>';
   const { uid } = estado.usuarioAtual;
-  const q = query(colLogs(uid, estado.mesAtualId), orderBy('criadoEm', 'desc'));
-  const snap = await getDocs(q);
-  if (snap.empty) {
-    el.listaLogs.innerHTML = '<p style="color:var(--cor-texto-suave);font-size:.85rem;text-align:center;padding:1rem">Nenhuma atividade registrada ainda.</p>';
+  try {
+    if (global) {
+      const meses = (await getDocs(colMeses(uid))).docs.map(d => ({ id: d.id, ...d.data() }));
+      const grupos = await Promise.all(meses.map(async mes => {
+        const snap = await getDocs(query(colTransacoes(uid, mes.id), orderBy('criadoEm', 'desc')));
+        return snap.docs.map(d => ({ ...d.data(), mesNome: mes.nome }));
+      }));
+      estado.logsPagina = grupos.flat();
+    } else {
+      const q = query(colLogs(uid, estado.mesAtualId), orderBy('criadoEm', 'desc'));
+      const snap = await getDocs(q);
+      estado.logsPagina = snap.docs.map(d => ({ ...d.data(), mesNome: estado.mesAtualNome }));
+    }
+    estado.logsPagina.sort((a, b) => (dataDaTransacao(b.criadoEm)?.getTime() || 0) - (dataDaTransacao(a.criadoEm)?.getTime() || 0));
+    renderizarLogsFiltrados();
+  } catch (erro) {
+    console.error('Não foi possível carregar o histórico.', erro);
+    el.listaLogs.innerHTML = '<p class="lista-transacoes__vazia">Não foi possível carregar o histórico. Tente novamente.</p>';
+  }
+};
+
+function renderizarLogsFiltrados() {
+  const termo = el.buscaAtividades.value.trim().toLocaleLowerCase('pt-BR');
+  const inicio = el.dataInicioAtividades.value;
+  const fim = el.dataFimAtividades.value;
+  const filtrados = estado.logsPagina.filter(log => {
+    const texto = [log.descricao, log.acao, log.tipo, log.mesNome, log.extra].join(' ').toLocaleLowerCase('pt-BR');
+    return texto.includes(termo) && dentroDoPeriodo(dataDaTransacao(log.criadoEm), inicio, fim);
+  });
+  if (filtrados.length === 0) {
+    el.listaLogs.innerHTML = '<p class="lista-transacoes__vazia">Nenhuma atividade encontrada para esses critérios.</p>';
     return;
   }
   const icones = { adicionou: '＋', removeu: '✕', editou: '✎', abateu: '⊖' };
   const cores  = { adicionou: 'var(--cor-entrada)', removeu: 'var(--cor-saida)', editou: 'var(--cor-acento)', abateu: 'var(--cor-alerta)' };
-  el.listaLogs.innerHTML = snap.docs.map(d => {
-    const log  = d.data();
-    const data = new Date(log.criadoEm);
+  el.listaLogs.innerHTML = filtrados.map(log => {
+    const data = dataDaTransacao(log.criadoEm);
+    if (!data) return '';
     const dataFmt = data.toLocaleDateString('pt-BR', { day: '2-digit', month: 'short', year: 'numeric' });
     const horaFmt = data.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
-    const icone = icones[log.acao] || '●';
-    const cor   = cores[log.acao]  || 'var(--cor-texto-suave)';
+    const acao = String(log.acao || 'atividade');
+    const icone = estado.historicoGlobal ? (log.tipo === 'entrada' ? '↑' : '↓') : (icones[acao] || '●');
+    const cor   = estado.historicoGlobal
+      ? (log.tipo === 'entrada' ? 'var(--cor-entrada)' : 'var(--cor-saida)')
+      : (cores[acao] || 'var(--cor-texto-suave)');
+    const valorHistorico = log.valorRestante !== undefined ? log.valorRestante : log.valor;
+    const titulo = estado.historicoGlobal
+      ? `${log.tipo === 'entrada' ? 'Entrada' : 'Saída'} <strong>${escaparHtml(log.descricao || '')}</strong>${valorHistorico !== undefined ? ` — ${log.tipo === 'entrada' ? '+' : '-'} ${fmt(valorHistorico)}` : ''}`
+      : `${escaparHtml(acao.charAt(0).toUpperCase() + acao.slice(1))} <strong>${escaparHtml(log.descricao || '')}</strong>${log.valor ? ` — ${fmt(log.valor)}` : ''}`;
     return `
       <div class="log-item">
         <span class="log-item__icone" style="color:${cor}">${icone}</span>
         <div class="log-item__info">
-          <span class="log-item__acao">${log.acao.charAt(0).toUpperCase() + log.acao.slice(1)} <strong>${log.descricao}</strong>${log.valor ? ` — ${fmt(log.valor)}` : ''}</span>
-          ${log.extra ? `<span class="log-item__extra">${log.extra}</span>` : ''}
+          <span class="log-item__acao">${titulo}</span>
+          ${estado.historicoGlobal ? `<span class="log-item__extra">${escaparHtml(log.mesNome || 'Mês')}</span>` : ''}
+          ${!estado.historicoGlobal && log.extra ? `<span class="log-item__extra">${escaparHtml(log.extra)}</span>` : ''}
           <span class="log-item__data">${dataFmt} às ${horaFmt}</span>
         </div>
       </div>`;
   }).join('');
-};
+}
+
+[
+  el.buscaAtividades,
+  el.dataInicioAtividades,
+  el.dataFimAtividades,
+].forEach(campo => campo.addEventListener('input', renderizarLogsFiltrados));
 
 window.fecharHistoricoAtividades = function() {
   el.modalHistoricoAtiv.classList.add('modal-overlay--escondida');

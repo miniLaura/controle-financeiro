@@ -245,3 +245,116 @@ input, button { font-family: inherit; }
 .indicador-resumo__item--critico  { background: var(--cor-saida-suave);   color: var(--cor-saida); }
 
 .indicador-vazio { display: flex; align-items: center; justify-content: space-between; gap: var(--espaco-md); font-size: 0.85rem; color: var(--cor-texto-suave); flex-wrap: wrap; }
+
+body[data-tema='claro'] {
+  --cor-fundo: #f3f5f8;
+  --cor-superficie: #ffffff;
+  --cor-superficie-2: #eef1f5;
+  --cor-borda: #d7dce5;
+  --cor-acento: #00995a;
+  --cor-acento-suave: rgba(0, 153, 90, 0.12);
+  --cor-entrada: #008f55;
+  --cor-entrada-suave: rgba(0, 143, 85, 0.11);
+  --cor-saida: #d83c5b;
+  --cor-saida-suave: rgba(216, 60, 91, 0.11);
+  --cor-alerta: #b87900;
+  --cor-alerta-suave: rgba(184, 121, 0, 0.12);
+  --cor-texto: #202531;
+  --cor-texto-suave: #697386;
+  --sombra-card: 0 4px 24px rgba(30, 40, 60, 0.08);
+  color-scheme: light;
+}
+
+body[data-tema='escuro'] { color-scheme: dark; }
+
+.botao-tema {
+  background: none;
+  border: 1px solid var(--cor-borda);
+  border-radius: var(--raio-sm);
+  padding: 5px 9px;
+  color: var(--cor-texto-suave);
+  font-size: 0.72rem;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.botao-tema:hover { border-color: var(--cor-acento); color: var(--cor-acento); }
+
+.barra-pesquisa { margin-bottom: var(--espaco-md); }
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.filtros-historico {
+  display: grid;
+  grid-template-columns: minmax(180px, 1fr) repeat(2, minmax(130px, 0.45fr));
+  gap: var(--espaco-sm);
+  margin-bottom: var(--espaco-md);
+}
+.campo-data { display: flex; align-items: center; gap: 8px; color: var(--cor-texto-suave); font-size: 0.75rem; }
+.campo-data .formulario__input { min-width: 0; padding: 8px; }
+.campo-data input { color-scheme: inherit; }
+.transacao__data { font-size: 0.72rem; color: var(--cor-texto-suave); }
+
+.card-mes__editar,
+.card-mes__remover { position: absolute; top: 10px; background: var(--cor-superficie); border: 1px solid var(--cor-borda); color: var(--cor-texto-suave); font-size: 13px; cursor: pointer; padding: 4px 7px; border-radius: 4px; opacity: 0; transition: opacity 0.2s, color 0.2s; }
+.card-mes__editar { right: 42px; }
+.card-mes__remover { right: 10px; }
+.card-mes:hover .card-mes__editar,
+.card-mes:hover .card-mes__remover { opacity: 1; }
+.card-mes__editar:hover { color: var(--cor-acento); border-color: var(--cor-acento); }
+.card-mes__remover:hover { color: var(--cor-saida); border-color: var(--cor-saida); }
+
+.campo-calculadora { display: flex; position: relative; }
+.campo-calculadora .formulario__input { padding-right: 46px; }
+.botao-calculadora {
+  position: absolute;
+  top: 50%;
+  right: 8px;
+  transform: translateY(-50%);
+  background: none;
+  border: 0;
+  color: var(--cor-texto-suave);
+  font-size: 1.15rem;
+  cursor: pointer;
+}
+.botao-calculadora:hover { color: var(--cor-acento); }
+.modal--calculadora { max-width: 360px; max-height: calc(100vh - 2 * var(--espaco-md)); overflow-y: auto; }
+.calculadora__visor { text-align: right; font-size: 1.25rem; }
+.calculadora__teclas { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.calculadora__teclas button {
+  border: 1px solid var(--cor-borda);
+  border-radius: var(--raio-sm);
+  background: var(--cor-superficie-2);
+  color: var(--cor-texto);
+  min-height: 44px;
+  font-size: 1rem;
+  cursor: pointer;
+}
+.calculadora__teclas button:hover { border-color: var(--cor-acento); color: var(--cor-acento); }
+
+.modal__body--logs { padding: var(--espaco-md); max-height: 60vh; overflow-y: auto; }
+.filtros-historico--modal { grid-template-columns: 1fr 1fr; }
+.filtros-historico--modal > input[type='search'] { grid-column: 1 / -1; }
+
+@media (hover: none) {
+  .card-mes__editar,
+  .card-mes__remover { opacity: 1; }
+}
+
+@media (max-width: 640px) {
+  .cabecalho { padding: var(--espaco-sm); }
+  .cabecalho__conteudo { flex-wrap: wrap; }
+  .cabecalho__usuario { gap: 6px; }
+  .botao-tema { padding: 5px 6px; }
+  .filtros-historico { grid-template-columns: 1fr 1fr; }
+  .filtros-historico > input[type='search'] { grid-column: 1 / -1; }
+  .secao__titulo-wrap { align-items: flex-start; gap: var(--espaco-sm); }
+}
