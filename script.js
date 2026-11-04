@@ -455,12 +455,12 @@ function renderizarGridMeses() {
   );
 
   if (meses.length === 0 && !termo) {
-    el.gridMeses.innerHTML = '<p class="lista-transacoes__vazia">Nenhum mês criado ainda. Crie um acima. ✦</p>';
+    el.gridMeses.innerHTML = '<p class="lista-transacoes__vazia">Nenhum grupo criado ainda. Adicione um acima. ✦</p>';
     return;
   }
 
   if (filtrados.length === 0) {
-    el.gridMeses.innerHTML = '<p class="lista-transacoes__vazia">Nenhum mês encontrado com essa pesquisa. ✦</p>';
+    el.gridMeses.innerHTML = '<p class="lista-transacoes__vazia">Nenhum grupo encontrado com essa pesquisa. ✦</p>';
     return;
   }
 
@@ -666,7 +666,7 @@ window.abrirModalMultiMes = function() {
   el.valorMultiMes.value      = '';
   document.querySelectorAll('input[name="tipo-multi"]').forEach(r => r.checked = false);
   el.listaMultiMes.innerHTML = estado.mesesDisponiveis.length === 0
-    ? '<p style="color:var(--cor-texto-suave);font-size:.85rem">Nenhum mês disponível.</p>'
+    ? '<p style="color:var(--cor-texto-suave);font-size:.85rem">Nenhum grupo disponível.</p>'
     : estado.mesesDisponiveis.map(m => `
         <label class="checkbox-mes">
           <input type="checkbox" name="mes-check" value="${m.id}" />

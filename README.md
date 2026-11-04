@@ -1,4 +1,4 @@
-# 💰 Controle Financeiro Inteligente
+# 💰 Gestão Financeira
 
 Aplicação web para controle de finanças pessoais com autenticação e armazenamento em nuvem.
 
