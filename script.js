@@ -1,7 +1,8 @@
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
 import {
   getAuth, createUserWithEmailAndPassword, signInWithEmailAndPassword,
-  signOut, onAuthStateChanged, updateProfile,
+  signOut, onAuthStateChanged, updateProfile, EmailAuthProvider,
+  reauthenticateWithCredential, updatePassword,
 } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
 import {
   getFirestore, collection, addDoc, deleteDoc, updateDoc,
@@ -62,6 +63,16 @@ const el = {
   erroCadastro:    document.getElementById('erro-cadastro'),
   usuarioNome:     document.getElementById('usuario-nome'),
   usuarioNome2:    document.getElementById('usuario-nome-2'),
+  modalConfiguracoes: document.getElementById('modal-configuracoes'),
+  nomeUsuario:     document.getElementById('nome-usuario'),
+  erroNomeUsuario: document.getElementById('erro-nome-usuario'),
+  sucessoNomeUsuario: document.getElementById('sucesso-nome-usuario'),
+  formAlterarSenha: document.getElementById('form-alterar-senha'),
+  senhaAtual:      document.getElementById('senha-atual'),
+  novaSenha:       document.getElementById('nova-senha'),
+  confirmarNovaSenha: document.getElementById('confirmar-nova-senha'),
+  erroAlterarSenha: document.getElementById('erro-alterar-senha'),
+  sucessoAlterarSenha: document.getElementById('sucesso-alterar-senha'),
   formNovoMes:     document.getElementById('form-novo-mes'),
   nomeMes:         document.getElementById('nome-mes'),
   buscaMeses:      document.getElementById('busca-meses'),
@@ -240,6 +251,8 @@ function traduzirErro(codigo) {
     'auth/weak-password':        'Senha deve ter pelo menos 6 caracteres.',
     'auth/too-many-requests':    'Muitas tentativas. Aguarde.',
     'auth/invalid-credential':   'E-mail ou senha incorretos.',
+    'auth/requires-recent-login': 'Faça login novamente antes de alterar sua senha.',
+    'auth/user-mismatch':        'A senha atual não confere com esta conta.',
   };
   return erros[codigo] || 'Erro inesperado. Tente novamente.';
 }
@@ -257,6 +270,100 @@ function mostrarTela(id) {
     document.getElementById(t).classList.toggle('tela--escondida', t !== id);
   });
 }
+
+window.abrirConfiguracoes = function() {
+  const nome = estado.usuarioAtual?.displayName || '';
+  el.nomeUsuario.value = nome;
+  el.erroNomeUsuario.textContent = '';
+  el.sucessoNomeUsuario.textContent = '';
+  el.erroAlterarSenha.textContent = '';
+  el.sucessoAlterarSenha.textContent = '';
+  el.formAlterarSenha.reset();
+  el.modalConfiguracoes.classList.remove('modal-overlay--escondida');
+};
+
+window.fecharConfiguracoes = function() {
+  el.modalConfiguracoes.classList.add('modal-overlay--escondida');
+  el.erroNomeUsuario.textContent = '';
+  el.sucessoNomeUsuario.textContent = '';
+  el.erroAlterarSenha.textContent = '';
+  el.sucessoAlterarSenha.textContent = '';
+  el.formAlterarSenha.reset();
+};
+
+document.getElementById('form-nome-usuario').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  el.erroNomeUsuario.textContent = '';
+  el.sucessoNomeUsuario.textContent = '';
+  const nome = el.nomeUsuario.value.trim();
+  if (!nome) {
+    el.erroNomeUsuario.textContent = 'Informe seu nome.';
+    return;
+  }
+  const usuario = estado.usuarioAtual;
+  if (!usuario) {
+    el.erroNomeUsuario.textContent = 'Faça login novamente para alterar seu nome.';
+    return;
+  }
+  setCarregando('btn-salvar-nome-usuario', true, 'Salvar nome');
+  try {
+    await updateProfile(usuario, { displayName: nome });
+    estado.usuarioAtual = auth.currentUser || usuario;
+    el.usuarioNome.textContent = nome;
+    el.usuarioNome2.textContent = nome;
+    el.sucessoNomeUsuario.textContent = 'Nome atualizado com sucesso.';
+  } catch (erro) {
+    console.error('Não foi possível atualizar o nome do usuário.', erro);
+    el.erroNomeUsuario.textContent = traduzirErro(erro.code);
+  } finally {
+    setCarregando('btn-salvar-nome-usuario', false, 'Salvar nome');
+  }
+});
+
+el.formAlterarSenha.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  el.erroAlterarSenha.textContent = '';
+  el.sucessoAlterarSenha.textContent = '';
+  const senhaAtual = el.senhaAtual.value;
+  const novaSenha = el.novaSenha.value;
+  const confirmarSenha = el.confirmarNovaSenha.value;
+  if (!senhaAtual || !novaSenha || !confirmarSenha) {
+    el.erroAlterarSenha.textContent = 'Preencha todos os campos de senha.';
+    return;
+  }
+  if (novaSenha.length < 6) {
+    el.erroAlterarSenha.textContent = 'A nova senha deve ter pelo menos 6 caracteres.';
+    return;
+  }
+  if (novaSenha !== confirmarSenha) {
+    el.erroAlterarSenha.textContent = 'A confirmação da nova senha não confere.';
+    return;
+  }
+  if (novaSenha === senhaAtual) {
+    el.erroAlterarSenha.textContent = 'A nova senha deve ser diferente da senha atual.';
+    return;
+  }
+  const usuario = estado.usuarioAtual;
+  if (!usuario?.email) {
+    el.erroAlterarSenha.textContent = 'Não foi possível confirmar a conta. Faça login novamente.';
+    return;
+  }
+  setCarregando('btn-alterar-senha', true, 'Alterar senha');
+  try {
+    const credencial = EmailAuthProvider.credential(usuario.email, senhaAtual);
+    await reauthenticateWithCredential(usuario, credencial);
+    await updatePassword(usuario, novaSenha);
+    el.formAlterarSenha.reset();
+    el.sucessoAlterarSenha.textContent = 'Senha alterada com sucesso.';
+  } catch (erro) {
+    console.error('Não foi possível alterar a senha.', erro);
+    el.erroAlterarSenha.textContent = ['auth/invalid-credential', 'auth/wrong-password'].includes(erro.code)
+      ? 'A senha atual está incorreta.'
+      : traduzirErro(erro.code);
+  } finally {
+    setCarregando('btn-alterar-senha', false, 'Alterar senha');
+  }
+});
 
 window.trocarAba = function(aba) {
   document.getElementById('aba-login').classList.toggle('auth-aba--ativa', aba === 'login');

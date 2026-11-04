@@ -62,6 +62,7 @@
           <div class="cabecalho__usuario">
             <span class="usuario-nome" id="usuario-nome"></span>
             <button class="botao-tema" onclick="alternarTema()" aria-label="Alternar tema">☀ Modo claro</button>
+            <button class="botao-configuracoes" onclick="abrirConfiguracoes()" aria-label="Configurações do usuário">⚙ Configurações</button>
             <button class="botao-sair" onclick="sair()">Sair</button>
           </div>
         </div>
@@ -108,6 +109,7 @@
           <div class="cabecalho__usuario">
             <span class="usuario-nome" id="usuario-nome-2"></span>
             <button class="botao-tema" onclick="alternarTema()" aria-label="Alternar tema">☀ Modo claro</button>
+            <button class="botao-configuracoes" onclick="abrirConfiguracoes()" aria-label="Configurações do usuário">⚙ Configurações</button>
             <button class="botao-sair" onclick="sair()">Sair</button>
           </div>
         </div>
@@ -357,6 +359,47 @@
       </div>
     </div>
 
+    <div class="modal-overlay modal-overlay--escondida" id="modal-configuracoes">
+      <div class="modal">
+        <div class="modal__header">
+          <h3 class="modal__titulo">⚙ Configurações do usuário</h3>
+          <button class="modal__fechar" onclick="fecharConfiguracoes()" aria-label="Fechar configurações">✕</button>
+        </div>
+        <div class="modal__body">
+          <form class="formulario" id="form-nome-usuario" novalidate>
+            <h4 class="configuracao__titulo">Nome de usuário</h4>
+            <div class="formulario__grupo">
+              <label class="formulario__label" for="nome-usuario">Nome</label>
+              <input class="formulario__input" type="text" id="nome-usuario" autocomplete="name" required />
+            </div>
+            <p class="auth-erro" id="erro-nome-usuario" role="alert"></p>
+            <p class="configuracao__sucesso" id="sucesso-nome-usuario" role="status"></p>
+            <button class="botao-primario" type="submit" id="btn-salvar-nome-usuario">Salvar nome</button>
+          </form>
+          <form class="formulario configuracao__senha" id="form-alterar-senha" novalidate>
+            <h4 class="configuracao__titulo">Alterar senha</h4>
+            <div class="formulario__grupo">
+              <label class="formulario__label" for="senha-atual">Senha atual</label>
+              <input class="formulario__input" type="password" id="senha-atual" autocomplete="current-password" required />
+            </div>
+            <div class="formulario__grupo">
+              <label class="formulario__label" for="nova-senha">Nova senha</label>
+              <input class="formulario__input" type="password" id="nova-senha" autocomplete="new-password" minlength="6" required />
+            </div>
+            <div class="formulario__grupo">
+              <label class="formulario__label" for="confirmar-nova-senha">Confirmar nova senha</label>
+              <input class="formulario__input" type="password" id="confirmar-nova-senha" autocomplete="new-password" minlength="6" required />
+            </div>
+            <p class="auth-erro" id="erro-alterar-senha" role="alert"></p>
+            <p class="configuracao__sucesso" id="sucesso-alterar-senha" role="status"></p>
+            <button class="botao-primario" type="submit" id="btn-alterar-senha">Alterar senha</button>
+          </form>
+        </div>
+        <div class="modal__footer">
+          <button class="botao-secundario" onclick="fecharConfiguracoes()">Fechar</button>
+        </div>
+      </div>
+    </div>
 
     <div class="modal-overlay modal-overlay--escondida" id="modal-meta">
       <div class="modal">
