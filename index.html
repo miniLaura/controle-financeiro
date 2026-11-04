@@ -70,7 +70,7 @@
       <main class="principal">
         <section class="secao-formulario">
           <h2 class="secao__titulo">Novo grupo</h2>
-          <form class="formulario formulario--inline" id="form-novo-mes" novalidate>
+          <form class="formulario formulario--inline formulario--grupo-criacao" id="form-novo-mes" novalidate>
             <div class="formulario__grupo formulario__grupo--grow">
               <label class="formulario__label" for="nome-mes">Nome do grupo</label>
               <input class="formulario__input" type="text" id="nome-mes" placeholder="Ex: Casa, Viagem, 2025..." autocomplete="off" required />
@@ -131,7 +131,7 @@
         </section>
         <section class="secao-formulario">
           <h2 class="secao__titulo">Nova Transação</h2>
-          <form class="formulario" id="formulario-transacao" novalidate>
+          <form class="formulario formulario--transacao" id="formulario-transacao" novalidate>
             <div class="formulario__grupo">
               <label class="formulario__label" for="descricao">Descrição</label>
               <input class="formulario__input" type="text" id="descricao" placeholder="Ex: Salário, Aluguel..." autocomplete="off" required />
@@ -346,6 +346,7 @@
             <button type="button" onclick="usarTeclaCalculadora('.')">.</button>
             <button type="button" onclick="limparCalculadora()">C</button>
             <button type="button" onclick="usarTeclaCalculadora('+')">+</button>
+            <button class="calculadora__igual" type="button" onclick="calcularNaCalculadora()" aria-label="Calcular resultado">=</button>
           </div>
           <p class="auth-erro" id="erro-calculadora"></p>
         </div>

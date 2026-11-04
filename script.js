@@ -183,6 +183,22 @@ window.limparCalculadora = function() {
   el.calculadoraExpressao.focus();
 };
 
+window.calcularNaCalculadora = function() {
+  el.erroCalculadora.textContent = '';
+  try {
+    el.calculadoraExpressao.value = calcularExpressao(el.calculadoraExpressao.value).toFixed(2);
+  } catch (erro) {
+    el.erroCalculadora.textContent = erro.message;
+  }
+};
+
+el.calculadoraExpressao.addEventListener('keydown', (evento) => {
+  if (evento.key === 'Enter') {
+    evento.preventDefault();
+    window.calcularNaCalculadora();
+  }
+});
+
 function calcularExpressao(expressao) {
   const normalizada = expressao.replace(/\s+/g, '').replace(/,/g, '.');
   const tokens = normalizada.match(/(?:\d+(?:\.\d*)?|\.\d+|[()+\-*/])/g) || [];
