@@ -798,7 +798,6 @@ function selecionarAbaGrupos(aba) {
 
 window.abrirAbaNotas = async function() {
   selecionarAbaGrupos('notas');
-  window.abrirModalNota();
   el.listaNotas.innerHTML = '<p class="lista-transacoes__vazia">Carregando notas...</p>';
   try {
     const notasRef = collection(db, 'usuarios', estado.usuarioAtual.uid, 'notas');
