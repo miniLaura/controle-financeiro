@@ -110,6 +110,8 @@ input, button { font-family: inherit; }
 .acoes-selecao { display: flex; align-items: center; flex-wrap: wrap; gap: var(--espaco-sm); margin-bottom: var(--espaco-md); padding: var(--espaco-sm); border: 1px solid var(--cor-borda); border-radius: var(--raio-sm); color: var(--cor-texto-suave); font-size: 0.8rem; }
 .acoes-selecao[hidden] { display: none !important; }
 .abas-lancamentos { margin-top: var(--espaco-md); }
+.filtros-historico[hidden],
+.lista-transacoes[hidden] { display: none !important; }
 .selecao-item { width: 17px; height: 17px; flex: 0 0 auto; accent-color: var(--cor-acento); cursor: pointer; }
 
 .grid-meses { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: var(--espaco-md); }

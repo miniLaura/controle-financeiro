@@ -48,6 +48,9 @@ const estado = {
   gruposSelecionados:   new Set(),
   notas:                [],
   notaEditandoId:       null,
+  notasEscopo:          'usuario',
+  notasGrupoId:         null,
+  requisicaoNotas:      0,
   lancamentosSelecionados: new Set(),
   lancamentosArquivados: false,
   buscaMeses:           '',
@@ -99,6 +102,9 @@ const el = {
   btnSalvarNota:     document.getElementById('btn-salvar-nota'),
   acoesLancamentosSelecionados: document.getElementById('acoes-lancamentos-selecionados'),
   contadorLancamentosSelecionados: document.getElementById('contador-lancamentos-selecionados'),
+  filtrosLancamentos: document.querySelector('.filtros-historico'),
+  painelNotasGrupo: document.getElementById('painel-notas-grupo'),
+  listaNotasGrupo: document.getElementById('lista-notas-grupo'),
   tituloMesAtual:  document.getElementById('titulo-mes-atual'),
   formTransacao:   document.getElementById('formulario-transacao'),
   descricao:       document.getElementById('descricao'),
@@ -461,6 +467,13 @@ const colTransacoes  = (uid, mesId)              => collection(db, 'usuarios', u
 const colAbatimentos = (uid, mesId, transacaoId) => collection(db, 'usuarios', uid, 'meses', mesId, 'transacoes', transacaoId, 'abatimentos');
 const colLogs        = (uid, mesId)              => collection(db, 'usuarios', uid, 'meses', mesId, 'logs');
 const docMes         = (uid, mesId)              => doc(db, 'usuarios', uid, 'meses', mesId);
+const colNotas       = (uid, escopo, mesId)      => escopo === 'grupo'
+  ? collection(db, 'usuarios', uid, 'meses', mesId, 'notas')
+  : collection(db, 'usuarios', uid, 'notas');
+
+function docNota(uid, notaId) {
+  return doc(colNotas(uid, estado.notasEscopo, estado.notasGrupoId), notaId);
+}
 
 async function registrarLog(uid, mesId, acao, dados) {
   await addDoc(colLogs(uid, mesId), {
@@ -798,15 +811,46 @@ function selecionarAbaGrupos(aba) {
 
 window.abrirAbaNotas = async function() {
   selecionarAbaGrupos('notas');
+  estado.notasEscopo = 'usuario';
+  estado.notasGrupoId = null;
+  await carregarNotas('usuario', null);
+};
+
+window.abrirNotasGrupo = async function() {
+  estado.notasEscopo = 'grupo';
+  estado.notasGrupoId = estado.mesAtualId;
+  estado.lancamentosSelecionados.clear();
+  atualizarAcoesLancamentosSelecionados();
+  document.getElementById('btn-lancamentos-ativos').classList.remove('aba-grupos--ativa');
+  document.getElementById('btn-lancamentos-ativos').setAttribute('aria-pressed', 'false');
+  document.getElementById('btn-lancamentos-arquivados').classList.remove('aba-grupos--ativa');
+  document.getElementById('btn-lancamentos-arquivados').setAttribute('aria-pressed', 'false');
+  document.getElementById('btn-lancamentos-notas').classList.add('aba-grupos--ativa');
+  document.getElementById('btn-lancamentos-notas').setAttribute('aria-pressed', 'true');
+  el.filtrosLancamentos.hidden = true;
+  el.acoesLancamentosSelecionados.hidden = true;
+  el.lista.hidden = true;
+  el.painelNotasGrupo.hidden = false;
+  await carregarNotas('grupo', estado.mesAtualId);
+};
+
+async function carregarNotas(escopo, mesId) {
+  const requisicao = ++estado.requisicaoNotas;
   el.listaNotas.innerHTML = '<p class="lista-transacoes__vazia">Carregando notas...</p>';
+  el.listaNotasGrupo.innerHTML = '<p class="lista-transacoes__vazia">Carregando notas...</p>';
   try {
-    const notasRef = collection(db, 'usuarios', estado.usuarioAtual.uid, 'notas');
+    const notasRef = colNotas(estado.usuarioAtual.uid, escopo, mesId);
     const snap = await getDocs(query(notasRef, orderBy('atualizadaEm', 'desc')));
+    if (requisicao !== estado.requisicaoNotas
+      || estado.notasEscopo !== escopo
+      || estado.notasGrupoId !== mesId) return;
     estado.notas = snap.docs.map(d => ({ id: d.id, ...d.data() }));
     renderizarNotas();
   } catch (erro) {
+    if (requisicao !== estado.requisicaoNotas) return;
     console.error('Não foi possível carregar as notas.', erro);
-    el.listaNotas.innerHTML = '<p class="lista-transacoes__vazia">Não foi possível carregar as notas. Tente novamente.</p>';
+    const lista = escopo === 'grupo' ? el.listaNotasGrupo : el.listaNotas;
+    lista.innerHTML = '<p class="lista-transacoes__vazia">Não foi possível carregar as notas. Tente novamente.</p>';
   }
 };
 
@@ -814,18 +858,23 @@ window.abrirModalNota = function() {
   estado.notaEditandoId = null;
   el.formNota.reset();
   el.erroNotas.textContent = '';
-  el.tituloModalNota.textContent = 'Nova nota';
+  el.tituloModalNota.textContent = estado.notasEscopo === 'grupo'
+    ? `Nova nota · ${estado.mesAtualNome}`
+    : 'Nova nota';
   el.btnSalvarNota.textContent = 'Salvar nota';
   el.modalNota.classList.remove('modal-overlay--escondida');
   setTimeout(() => el.tituloNota.focus(), 50);
 };
 
 function renderizarNotas() {
+  const lista = estado.notasEscopo === 'grupo' ? el.listaNotasGrupo : el.listaNotas;
   if (estado.notas.length === 0) {
-    el.listaNotas.innerHTML = '<p class="lista-transacoes__vazia">Suas notas aparecerão aqui. ✦</p>';
+    lista.innerHTML = estado.notasEscopo === 'grupo'
+      ? '<p class="lista-transacoes__vazia">As notas deste grupo aparecerão aqui. ✦</p>'
+      : '<p class="lista-transacoes__vazia">Suas notas aparecerão aqui. ✦</p>';
     return;
   }
-  el.listaNotas.innerHTML = estado.notas.map(nota => {
+  lista.innerHTML = estado.notas.map(nota => {
     const data = dataDaTransacao(nota.atualizadaEm || nota.criadaEm);
     return `
       <article class="nota-card">
@@ -860,11 +909,11 @@ el.formNota.addEventListener('submit', async event => {
   const dados = { titulo, texto, atualizadaEm: serverTimestamp() };
   try {
     if (estado.notaEditandoId) {
-      await updateDoc(doc(db, 'usuarios', uid, 'notas', estado.notaEditandoId), dados);
+      await updateDoc(docNota(uid, estado.notaEditandoId), dados);
       const nota = estado.notas.find(item => item.id === estado.notaEditandoId);
       if (nota) Object.assign(nota, dados, { atualizadaEm: new Date().toISOString() });
     } else {
-      const referencia = await addDoc(collection(db, 'usuarios', uid, 'notas'), {
+      const referencia = await addDoc(colNotas(uid, estado.notasEscopo, estado.notasGrupoId), {
         ...dados,
         criadaEm: serverTimestamp(),
       });
@@ -891,7 +940,9 @@ window.editarNota = function(notaId) {
   el.tituloNota.value = nota.titulo || '';
   el.textoNota.value = nota.texto || '';
   el.erroNotas.textContent = '';
-  el.tituloModalNota.textContent = 'Editar nota';
+  el.tituloModalNota.textContent = estado.notasEscopo === 'grupo'
+    ? `Editar nota · ${estado.mesAtualNome}`
+    : 'Editar nota';
   el.btnSalvarNota.textContent = 'Salvar alterações';
   el.modalNota.classList.remove('modal-overlay--escondida');
   el.tituloNota.focus();
@@ -909,7 +960,7 @@ window.cancelarEdicaoNota = function() {
 window.excluirNota = async function(notaId) {
   if (!confirm('Excluir esta nota?')) return;
   try {
-    await deleteDoc(doc(db, 'usuarios', estado.usuarioAtual.uid, 'notas', notaId));
+    await deleteDoc(docNota(estado.usuarioAtual.uid, notaId));
     estado.notas = estado.notas.filter(nota => nota.id !== notaId);
     if (estado.notaEditandoId === notaId) cancelarEdicaoNota();
     renderizarNotas();
@@ -1062,7 +1113,11 @@ async function excluirGrupo(uid, mesId) {
     await deleteDoc(transacao.ref);
   }));
   const logs = await getDocs(colLogs(uid, mesId));
-  await Promise.all(logs.docs.map(log => deleteDoc(log.ref)));
+  const notas = await getDocs(colNotas(uid, 'grupo', mesId));
+  await Promise.all([
+    ...logs.docs.map(log => deleteDoc(log.ref)),
+    ...notas.docs.map(nota => deleteDoc(nota.ref)),
+  ]);
   await deleteDoc(docMes(uid, mesId));
 }
 
@@ -1082,6 +1137,15 @@ window.abrirMes = function(mesId) {
   estado.mesAtualNome = mes.nome;
   estado.lancamentosSelecionados.clear();
   estado.lancamentosArquivados = false;
+  document.getElementById('btn-lancamentos-ativos').classList.add('aba-grupos--ativa');
+  document.getElementById('btn-lancamentos-ativos').setAttribute('aria-pressed', 'true');
+  document.getElementById('btn-lancamentos-arquivados').classList.remove('aba-grupos--ativa');
+  document.getElementById('btn-lancamentos-arquivados').setAttribute('aria-pressed', 'false');
+  document.getElementById('btn-lancamentos-notas').classList.remove('aba-grupos--ativa');
+  document.getElementById('btn-lancamentos-notas').setAttribute('aria-pressed', 'false');
+  el.filtrosLancamentos.hidden = false;
+  el.lista.hidden = false;
+  el.painelNotasGrupo.hidden = true;
   atualizarAcoesLancamentosSelecionados();
   el.tituloMesAtual.textContent = mes.nome;
   mostrarTela('tela-lancamentos');
@@ -1338,6 +1402,11 @@ window.alternarLancamentosArquivados = function(arquivados) {
   document.getElementById('btn-lancamentos-ativos').setAttribute('aria-pressed', String(!arquivados));
   document.getElementById('btn-lancamentos-arquivados').classList.toggle('aba-grupos--ativa', arquivados);
   document.getElementById('btn-lancamentos-arquivados').setAttribute('aria-pressed', String(arquivados));
+  document.getElementById('btn-lancamentos-notas').classList.remove('aba-grupos--ativa');
+  document.getElementById('btn-lancamentos-notas').setAttribute('aria-pressed', 'false');
+  el.filtrosLancamentos.hidden = false;
+  el.lista.hidden = false;
+  el.painelNotasGrupo.hidden = true;
   renderizarLancamentos();
 };
 
