@@ -87,6 +87,13 @@
             <button class="aba-grupos aba-grupos--ativa" id="btn-grupos-ativos" type="button" aria-pressed="true" onclick="alternarGruposArquivados(false)">Ativos</button>
             <button class="aba-grupos" id="btn-grupos-arquivados" type="button" aria-pressed="false" onclick="alternarGruposArquivados(true)">Arquivados</button>
           </div>
+          <div class="acoes-selecao" id="acoes-grupos-selecionados" hidden>
+            <span id="contador-grupos-selecionados"></span>
+            <button class="botao-secundario botao-secundario--sm" id="acao-arquivar-grupos" type="button" onclick="aplicarAcaoGrupos('arquivar')">Arquivar</button>
+            <button class="botao-secundario botao-secundario--sm" id="acao-excluir-grupos" type="button" onclick="aplicarAcaoGrupos('excluir')">Excluir</button>
+            <button class="botao-secundario botao-secundario--sm" id="acao-restaurar-grupos" type="button" onclick="aplicarAcaoGrupos('restaurar')">Restaurar</button>
+            <button class="botao-texto" type="button" onclick="limparSelecaoGrupos()">Cancelar</button>
+          </div>
           <div class="barra-pesquisa">
             <label class="sr-only" for="busca-meses">Pesquisar grupos</label>
             <input class="formulario__input" type="search" id="busca-meses" placeholder="⌕ Pesquisar grupos..." autocomplete="off" />
@@ -182,6 +189,17 @@
               <span>Até</span>
               <input class="formulario__input" type="date" id="data-fim-transacoes" aria-label="Data final dos lançamentos" />
             </label>
+          </div>
+          <div class="abas-grupos abas-lancamentos" role="group" aria-label="Exibir lançamentos">
+            <button class="aba-grupos aba-grupos--ativa" id="btn-lancamentos-ativos" type="button" aria-pressed="true" onclick="alternarLancamentosArquivados(false)">Ativos</button>
+            <button class="aba-grupos" id="btn-lancamentos-arquivados" type="button" aria-pressed="false" onclick="alternarLancamentosArquivados(true)">Arquivados</button>
+          </div>
+          <div class="acoes-selecao" id="acoes-lancamentos-selecionados" hidden>
+            <span id="contador-lancamentos-selecionados"></span>
+            <button class="botao-secundario botao-secundario--sm" id="acao-arquivar-lancamentos" type="button" onclick="aplicarAcaoLancamentos('arquivar')">Arquivar</button>
+            <button class="botao-secundario botao-secundario--sm" id="acao-excluir-lancamentos" type="button" onclick="aplicarAcaoLancamentos('excluir')">Excluir</button>
+            <button class="botao-secundario botao-secundario--sm" id="acao-restaurar-lancamentos" type="button" onclick="aplicarAcaoLancamentos('restaurar')">Restaurar</button>
+            <button class="botao-texto" type="button" onclick="limparSelecaoLancamentos()">Cancelar</button>
           </div>
           <ul class="lista-transacoes" id="lista-transacoes">
             <li class="lista-transacoes__vazia">Nenhuma transação ainda. ✦</li>

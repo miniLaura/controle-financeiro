@@ -44,6 +44,9 @@ const estado = {
   mesesDisponiveis:     [],
   mesesArquivados:      [],
   gruposArquivados:     false,
+  gruposSelecionados:   new Set(),
+  lancamentosSelecionados: new Set(),
+  lancamentosArquivados: false,
   buscaMeses:           '',
   mesesResultadosBusca: null,
   logsPagina:           [],
@@ -80,6 +83,10 @@ const el = {
   buscaMeses:      document.getElementById('busca-meses'),
   gridMeses:       document.getElementById('grid-meses'),
   btnVerMais:      document.getElementById('btn-ver-mais'),
+  acoesGruposSelecionados: document.getElementById('acoes-grupos-selecionados'),
+  contadorGruposSelecionados: document.getElementById('contador-grupos-selecionados'),
+  acoesLancamentosSelecionados: document.getElementById('acoes-lancamentos-selecionados'),
+  contadorLancamentosSelecionados: document.getElementById('contador-lancamentos-selecionados'),
   tituloMesAtual:  document.getElementById('titulo-mes-atual'),
   formTransacao:   document.getElementById('formulario-transacao'),
   descricao:       document.getElementById('descricao'),
@@ -466,7 +473,9 @@ function escutarMeses(uid) {
   if (estado.unsubMeses) estado.unsubMeses();
   estado.mesesCarregados      = [];
   estado.mesesArquivados      = [];
-  estado.ultimoDocMes         = null;
+  estado.gruposSelecionados.clear();
+  estado.lancamentosSelecionados.clear();
+  estado.ultimoDocMes        = null;
   estado.temMaisMeses         = false;
   estado.totalMesesCarregados = 0;
 
@@ -525,6 +534,7 @@ function escutarTotaisMes(uid, mesId) {
 function calcularTotais(transacoes) {
   let entradas = 0, saidas = 0;
   transacoes.forEach(transacao => {
+    if (transacao.arquivado === true) return;
     const valor = transacao.valorRestante !== undefined ? transacao.valorRestante : transacao.valor;
     if (transacao.tipo === 'entrada') entradas += valor;
     else                               saidas += valor;
@@ -555,6 +565,9 @@ function htmlCardMes(mes, totais) {
   return `
     <div class="card-mes card-mes--${status}" data-mes-id="${mes.id}"
          onclick="abrirMes('${mes.id}')">
+      <input class="selecao-item selecao-item--grupo" type="checkbox" aria-label="Selecionar grupo ${escaparHtml(mes.nome)}"
+             ${estado.gruposSelecionados.has(mes.id) ? 'checked' : ''}
+             onclick="event.stopPropagation()" onchange="selecionarGrupo('${mes.id}',this.checked)" />
       <div class="card-mes__header">
         <span class="card-mes__nome">${escaparHtml(mes.nome)}</span>
         ${badges[status]}
@@ -568,11 +581,14 @@ function htmlCardMes(mes, totais) {
         <span style="color:var(--cor-saida)">${fmt(saidas)}</span>
       </div>
       <div class="card-mes__saldo">${fmt(saldo)}</div>
-      <button class="card-mes__arquivar" onclick="alternarArquivamentoMes(event,'${mes.id}',${!mes.arquivado})">
-        ${mes.arquivado ? 'Restaurar grupo' : 'Arquivar grupo'}
-      </button>
-      <button class="card-mes__editar" onclick="editarMes(event,'${mes.id}')" title="Editar nome do mês" aria-label="Editar nome do mês">✎</button>
-      <button class="card-mes__remover" onclick="removerMes(event,'${mes.id}')" title="Remover mês">✕</button>
+      <details class="menu-acoes" onclick="event.stopPropagation()">
+        <summary aria-label="Opções do grupo ${escaparHtml(mes.nome)}" title="Opções">⋮</summary>
+        <div class="menu-acoes__opcoes">
+          <button type="button" onclick="editarMes(event,'${mes.id}')">Editar</button>
+          <button type="button" onclick="alternarArquivamentoMes(event,'${mes.id}',${!mes.arquivado})">${mes.arquivado ? 'Restaurar' : 'Arquivar'}</button>
+          <button class="menu-acoes__perigo" type="button" onclick="removerMes(event,'${mes.id}')">Excluir</button>
+        </div>
+      </details>
     </div>
   `;
 }
@@ -580,6 +596,7 @@ function htmlCardMes(mes, totais) {
 function renderizarGridMeses() {
   const uid = estado.usuarioAtual?.uid;
   if (!uid) return;
+  atualizarAcoesGruposSelecionados();
 
   estado.mesesCarregados.forEach(mes => escutarTotaisMes(uid, mes.id));
 
@@ -611,10 +628,75 @@ function renderizarGridMeses() {
     const totais = cacheTotais[mes.id] || { entradas: 0, saidas: 0, saldo: 0 };
     return htmlCardMes(mes, totais);
   }).join('');
+  atualizarAcoesGruposSelecionados();
 }
+
+function atualizarAcoesGruposSelecionados() {
+  const selecionados = estado.gruposSelecionados.size;
+  el.acoesGruposSelecionados.hidden = selecionados === 0;
+  el.contadorGruposSelecionados.textContent = `${selecionados} grupo${selecionados === 1 ? '' : 's'} selecionado${selecionados === 1 ? '' : 's'}`;
+  document.getElementById('acao-arquivar-grupos').hidden = estado.gruposArquivados;
+  document.getElementById('acao-restaurar-grupos').hidden = !estado.gruposArquivados;
+}
+
+window.selecionarGrupo = function(mesId, selecionado) {
+  if (selecionado) estado.gruposSelecionados.add(mesId);
+  else estado.gruposSelecionados.delete(mesId);
+  atualizarAcoesGruposSelecionados();
+};
+
+window.limparSelecaoGrupos = function() {
+  estado.gruposSelecionados.clear();
+  renderizarGridMeses();
+};
+
+window.aplicarAcaoGrupos = async function(acao) {
+  const ids = [...estado.gruposSelecionados];
+  if (ids.length === 0) return;
+  if (acao === 'excluir' && !confirm(`Excluir ${ids.length} grupo${ids.length === 1 ? '' : 's'}?`)) return;
+  const uid = estado.usuarioAtual.uid;
+  try {
+    for (const mesId of ids) {
+      if (acao === 'excluir') {
+        await excluirGrupo(uid, mesId);
+        if (estado.unsubListenersMeses[mesId]) {
+          estado.unsubListenersMeses[mesId]();
+          delete estado.unsubListenersMeses[mesId];
+        }
+        delete cacheTotais[mesId];
+        estado.mesesCarregados = estado.mesesCarregados.filter(mes => mes.id !== mesId);
+        estado.mesesArquivados = estado.mesesArquivados.filter(mes => mes.id !== mesId);
+        estado.mesesDisponiveis = estado.mesesDisponiveis.filter(mes => mes.id !== mesId);
+        if (estado.mesesResultadosBusca) {
+          estado.mesesResultadosBusca = estado.mesesResultadosBusca.filter(mes => mes.id !== mesId);
+        }
+      } else {
+        const arquivado = acao === 'arquivar';
+        await updateDoc(docMes(uid, mesId), { arquivado, ultimaEdicao: serverTimestamp() });
+        const mes = estado.mesesCarregados.find(item => item.id === mesId)
+          || estado.mesesArquivados.find(item => item.id === mesId)
+          || estado.mesesResultadosBusca?.find(item => item.id === mesId);
+        if (mes) mes.arquivado = arquivado;
+        if (arquivado && mes && !estado.mesesArquivados.some(item => item.id === mesId)) {
+          estado.mesesArquivados.push(mes);
+        }
+        if (!arquivado) estado.mesesArquivados = estado.mesesArquivados.filter(item => item.id !== mesId);
+        estado.mesesDisponiveis = estado.mesesDisponiveis.filter(item => item.id !== mesId);
+        if (!arquivado && mes) estado.mesesDisponiveis.push(mes);
+      }
+      estado.gruposSelecionados.delete(mesId);
+    }
+  } catch (erro) {
+    console.error('Não foi possível aplicar a ação aos grupos selecionados.', erro);
+    alert('Não foi possível concluir a ação para todos os grupos. Verifique a conexão e tente novamente.');
+  }
+  renderizarGridMeses();
+};
 
 window.alternarGruposArquivados = async function(arquivados) {
   estado.gruposArquivados = arquivados;
+  estado.gruposSelecionados.clear();
+  atualizarAcoesGruposSelecionados();
   document.getElementById('btn-grupos-ativos').classList.toggle('aba-grupos--ativa', !arquivados);
   document.getElementById('btn-grupos-ativos').setAttribute('aria-pressed', String(!arquivados));
   document.getElementById('btn-grupos-arquivados').classList.toggle('aba-grupos--ativa', arquivados);
@@ -645,10 +727,16 @@ window.alternarArquivamentoMes = async function(event, mesId, arquivar) {
     || estado.mesesResultadosBusca?.find(item => item.id === mesId);
   if (!mes) return;
 
-  await updateDoc(docMes(uid, mesId), {
-    arquivado: arquivar,
-    ultimaEdicao: serverTimestamp(),
-  });
+  try {
+    await updateDoc(docMes(uid, mesId), {
+      arquivado: arquivar,
+      ultimaEdicao: serverTimestamp(),
+    });
+  } catch (erro) {
+    console.error('Não foi possível alterar o arquivamento do grupo.', erro);
+    alert('Não foi possível atualizar o grupo. Verifique a conexão e tente novamente.');
+    return;
+  }
   mes.arquivado = arquivar;
   if (estado.mesesResultadosBusca) {
     const resultado = estado.mesesResultadosBusca.find(item => item.id === mesId);
@@ -717,6 +805,7 @@ el.formNovoMes.addEventListener('submit', async (e) => {
 window.editarMes = async function(event, mesId) {
   event.stopPropagation();
   const mes = estado.mesesCarregados.find(item => item.id === mesId)
+    || estado.mesesArquivados.find(item => item.id === mesId)
     || estado.mesesResultadosBusca?.find(item => item.id === mesId);
   if (!mes) return;
   const nome = prompt('Novo nome do mês:', mes.nome);
@@ -742,25 +831,58 @@ window.removerMes = async function(event, mesId) {
   event.stopPropagation();
   if (!confirm('Remover este mês e todas as transações?')) return;
   const uid = estado.usuarioAtual.uid;
+  try {
+    await excluirGrupo(uid, mesId);
+  } catch (erro) {
+    console.error('Não foi possível excluir o grupo.', erro);
+    alert('Não foi possível excluir o grupo. Verifique a conexão e tente novamente.');
+    return;
+  }
   if (estado.unsubListenersMeses[mesId]) {
     estado.unsubListenersMeses[mesId]();
     delete estado.unsubListenersMeses[mesId];
   }
   delete cacheTotais[mesId];
-  await deleteDoc(docMes(uid, mesId));
+  estado.mesesCarregados = estado.mesesCarregados.filter(mes => mes.id !== mesId);
+  estado.mesesArquivados = estado.mesesArquivados.filter(mes => mes.id !== mesId);
+  estado.mesesDisponiveis = estado.mesesDisponiveis.filter(mes => mes.id !== mesId);
+  estado.gruposSelecionados.delete(mesId);
+  atualizarAcoesGruposSelecionados();
   if (estado.mesesResultadosBusca) {
     estado.mesesResultadosBusca = estado.mesesResultadosBusca.filter(mes => mes.id !== mesId);
-    renderizarGridMeses();
   }
+  renderizarGridMeses();
 };
+
+async function excluirGrupo(uid, mesId) {
+  const transacoes = (await getDocs(colTransacoes(uid, mesId))).docs;
+  await Promise.all(transacoes.map(async transacao => {
+    const abatimentos = await getDocs(colAbatimentos(uid, mesId, transacao.id));
+    await Promise.all(abatimentos.docs.map(abatimento => deleteDoc(abatimento.ref)));
+    await deleteDoc(transacao.ref);
+  }));
+  const logs = await getDocs(colLogs(uid, mesId));
+  await Promise.all(logs.docs.map(log => deleteDoc(log.ref)));
+  await deleteDoc(docMes(uid, mesId));
+}
+
+async function excluirLancamento(uid, mesId, transacaoId) {
+  const abatimentos = await getDocs(colAbatimentos(uid, mesId, transacaoId));
+  await Promise.all(abatimentos.docs.map(abatimento => deleteDoc(abatimento.ref)));
+  await deleteDoc(doc(db, 'usuarios', uid, 'meses', mesId, 'transacoes', transacaoId));
+}
 
 window.abrirMes = function(mesId) {
   const mes = estado.mesesCarregados.find(item => item.id === mesId)
     || estado.mesesResultadosBusca?.find(item => item.id === mesId)
+    || estado.mesesArquivados.find(item => item.id === mesId)
     || estado.mesesDisponiveis.find(item => item.id === mesId);
   if (!mes) return;
   estado.mesAtualId   = mesId;
   estado.mesAtualNome = mes.nome;
+  estado.lancamentosSelecionados.clear();
+  estado.lancamentosArquivados = false;
+  atualizarAcoesLancamentosSelecionados();
   el.tituloMesAtual.textContent = mes.nome;
   mostrarTela('tela-lancamentos');
   escutarTransacoes();
@@ -770,6 +892,7 @@ window.voltarParaMeses = function() {
   if (estado.unsubTransacoes) { estado.unsubTransacoes(); estado.unsubTransacoes = null; }
   estado.mesAtualId = null;
   estado.transacoes = [];
+  estado.lancamentosSelecionados.clear();
   mostrarTela('tela-meses');
 };
 
@@ -808,9 +931,11 @@ window.removerTransacao = async function(id) {
   if (!confirm('Remover esta transação?')) return;
   const { uid } = estado.usuarioAtual;
   const transacao = estado.transacoes.find(t => t.id === id);
-  await deleteDoc(doc(db, 'usuarios', uid, 'meses', estado.mesAtualId, 'transacoes', id));
+  await excluirLancamento(uid, estado.mesAtualId, id);
   await updateDoc(docMes(uid, estado.mesAtualId), { ultimaEdicao: serverTimestamp() });
   if (transacao) await registrarLog(uid, estado.mesAtualId, 'removeu', { descricao: transacao.descricao, valor: transacao.valor });
+  estado.lancamentosSelecionados.delete(id);
+  atualizarAcoesLancamentosSelecionados();
 };
 
 window.abrirModalEdicao = function(transacaoId) {
@@ -945,19 +1070,27 @@ function renderizarLancamentos() {
 }
 
 function renderizarLista() {
+  atualizarAcoesLancamentosSelecionados();
   if (estado.transacoes.length === 0) {
-    el.lista.innerHTML = '<li class="lista-transacoes__vazia">Nenhuma transação ainda. Adicione uma acima. ✦</li>';
+    el.lista.innerHTML = estado.lancamentosArquivados
+      ? '<li class="lista-transacoes__vazia">Nenhum lançamento arquivado. ✦</li>'
+      : '<li class="lista-transacoes__vazia">Nenhuma transação ainda. Adicione uma acima. ✦</li>';
     return;
   }
   const termo = el.buscaTransacoes.value.trim().toLocaleLowerCase('pt-BR');
   const inicio = el.dataInicioTransacoes.value;
   const fim = el.dataFimTransacoes.value;
   const filtradas = estado.transacoes.filter(t => {
+    if ((t.arquivado === true) !== estado.lancamentosArquivados) return false;
     const correspondeBusca = String(t.descricao || '').toLocaleLowerCase('pt-BR').includes(termo);
     return correspondeBusca && dentroDoPeriodo(dataDaTransacao(t.criadoEm), inicio, fim);
   });
   if (filtradas.length === 0) {
-    el.lista.innerHTML = '<li class="lista-transacoes__vazia">Nenhum lançamento encontrado para esses critérios. ✦</li>';
+    el.lista.innerHTML = termo || inicio || fim
+      ? '<li class="lista-transacoes__vazia">Nenhum lançamento encontrado para esses critérios. ✦</li>'
+      : estado.lancamentosArquivados
+        ? '<li class="lista-transacoes__vazia">Nenhum lançamento arquivado. ✦</li>'
+        : '<li class="lista-transacoes__vazia">Nenhum lançamento ativo. ✦</li>';
     return;
   }
   el.lista.innerHTML = filtradas.map(t => {
@@ -967,21 +1100,100 @@ function renderizarLista() {
     const cls     = t.tipo === 'entrada' ? 'transacao--entrada' : 'transacao--saida';
     const data = dataDaTransacao(t.criadoEm);
     return `
-      <li class="transacao ${cls}">
+      <li class="transacao ${cls} ${t.arquivado ? 'transacao--arquivada' : ''}">
+        <input class="selecao-item" type="checkbox" aria-label="Selecionar lançamento ${escaparHtml(t.descricao)}"
+               ${estado.lancamentosSelecionados.has(t.id) ? 'checked' : ''}
+               onchange="selecionarLancamento('${t.id}',this.checked)" />
         <div class="transacao__info">
           <span class="transacao__descricao">${escaparHtml(t.descricao)}</span>
           ${data ? `<span class="transacao__data">${data.toLocaleDateString('pt-BR')}</span>` : ''}
           ${abatido ? `<span class="transacao__abatido">Restante: ${fmt(vr)} de ${fmt(t.valor)}</span>` : ''}
         </div>
         <span class="transacao__valor">${sinal} ${fmt(vr)}</span>
-        <div class="transacao__acoes">
-          <button class="transacao__btn transacao__btn--editar" onclick="abrirModalEdicao('${t.id}')" title="Editar">✎</button>
-          ${t.tipo === 'saida' ? `<button class="transacao__btn transacao__btn--abater" onclick="abrirModalAbatimento('${t.id}')" title="Abater">⊖</button>` : ''}
-          <button class="transacao__btn transacao__btn--remover" onclick="removerTransacao('${t.id}')" title="Remover">✕</button>
-        </div>
+        <details class="menu-acoes menu-acoes--lista">
+          <summary aria-label="Opções do lançamento ${escaparHtml(t.descricao)}" title="Opções">⋮</summary>
+          <div class="menu-acoes__opcoes">
+            <button type="button" onclick="abrirModalEdicao('${t.id}')">Editar</button>
+            ${!t.arquivado && t.tipo === 'saida' ? `<button type="button" onclick="abrirModalAbatimento('${t.id}')">Abater</button>` : ''}
+            <button type="button" onclick="alternarArquivamentoTransacao('${t.id}',${!t.arquivado})">${t.arquivado ? 'Restaurar' : 'Arquivar'}</button>
+            <button class="menu-acoes__perigo" type="button" onclick="removerTransacao('${t.id}')">Excluir</button>
+          </div>
+        </details>
       </li>`;
   }).join('');
 }
+
+function atualizarAcoesLancamentosSelecionados() {
+  const selecionados = estado.lancamentosSelecionados.size;
+  el.acoesLancamentosSelecionados.hidden = selecionados === 0;
+  el.contadorLancamentosSelecionados.textContent = `${selecionados} lançamento${selecionados === 1 ? '' : 's'} selecionado${selecionados === 1 ? '' : 's'}`;
+  document.getElementById('acao-arquivar-lancamentos').hidden = estado.lancamentosArquivados;
+  document.getElementById('acao-restaurar-lancamentos').hidden = !estado.lancamentosArquivados;
+}
+
+window.alternarLancamentosArquivados = function(arquivados) {
+  estado.lancamentosArquivados = arquivados;
+  estado.lancamentosSelecionados.clear();
+  document.getElementById('btn-lancamentos-ativos').classList.toggle('aba-grupos--ativa', !arquivados);
+  document.getElementById('btn-lancamentos-ativos').setAttribute('aria-pressed', String(!arquivados));
+  document.getElementById('btn-lancamentos-arquivados').classList.toggle('aba-grupos--ativa', arquivados);
+  document.getElementById('btn-lancamentos-arquivados').setAttribute('aria-pressed', String(arquivados));
+  renderizarLancamentos();
+};
+
+window.selecionarLancamento = function(transacaoId, selecionado) {
+  if (selecionado) estado.lancamentosSelecionados.add(transacaoId);
+  else estado.lancamentosSelecionados.delete(transacaoId);
+  atualizarAcoesLancamentosSelecionados();
+};
+
+window.limparSelecaoLancamentos = function() {
+  estado.lancamentosSelecionados.clear();
+  renderizarLista();
+};
+
+window.alternarArquivamentoTransacao = async function(transacaoId, arquivar) {
+  const { uid } = estado.usuarioAtual;
+  try {
+    await updateDoc(doc(db, 'usuarios', uid, 'meses', estado.mesAtualId, 'transacoes', transacaoId), {
+      arquivado: arquivar,
+    });
+    await updateDoc(docMes(uid, estado.mesAtualId), { ultimaEdicao: serverTimestamp() });
+    estado.lancamentosSelecionados.delete(transacaoId);
+    renderizarLista();
+  } catch (erro) {
+    console.error('Não foi possível alterar o arquivamento do lançamento.', erro);
+    alert('Não foi possível atualizar o lançamento. Verifique a conexão e tente novamente.');
+  }
+};
+
+window.aplicarAcaoLancamentos = async function(acao) {
+  const ids = [...estado.lancamentosSelecionados];
+  if (ids.length === 0) return;
+  if (acao === 'excluir' && !confirm(`Excluir ${ids.length} lançamento${ids.length === 1 ? '' : 's'}?`)) return;
+  const { uid } = estado.usuarioAtual;
+  try {
+    for (const transacaoId of ids) {
+      if (acao === 'excluir') {
+        const transacao = estado.transacoes.find(item => item.id === transacaoId);
+        await excluirLancamento(uid, estado.mesAtualId, transacaoId);
+        if (transacao) {
+          await registrarLog(uid, estado.mesAtualId, 'removeu', { descricao: transacao.descricao, valor: transacao.valor });
+        }
+      } else {
+        await updateDoc(doc(db, 'usuarios', uid, 'meses', estado.mesAtualId, 'transacoes', transacaoId), {
+          arquivado: acao === 'arquivar',
+        });
+      }
+      await updateDoc(docMes(uid, estado.mesAtualId), { ultimaEdicao: serverTimestamp() });
+      estado.lancamentosSelecionados.delete(transacaoId);
+    }
+  } catch (erro) {
+    console.error('Não foi possível aplicar a ação aos lançamentos selecionados.', erro);
+    alert('Não foi possível concluir a ação para todos os lançamentos. Verifique a conexão e tente novamente.');
+  }
+  renderizarLancamentos();
+};
 
 [
   el.buscaTransacoes,
@@ -990,8 +1202,9 @@ function renderizarLista() {
 ].forEach(campo => campo.addEventListener('input', renderizarLista));
 
 function atualizarResumo() {
-  const entradas = estado.transacoes.filter(t => t.tipo === 'entrada').reduce((a, t) => a + (t.valorRestante !== undefined ? t.valorRestante : t.valor), 0);
-  const saidas   = estado.transacoes.filter(t => t.tipo === 'saida').reduce((a, t) => a + (t.valorRestante !== undefined ? t.valorRestante : t.valor), 0);
+  const ativas   = estado.transacoes.filter(t => t.arquivado !== true);
+  const entradas = ativas.filter(t => t.tipo === 'entrada').reduce((a, t) => a + (t.valorRestante !== undefined ? t.valorRestante : t.valor), 0);
+  const saidas   = ativas.filter(t => t.tipo === 'saida').reduce((a, t) => a + (t.valorRestante !== undefined ? t.valorRestante : t.valor), 0);
   const saldo    = entradas - saidas;
   el.totalEntradas.textContent = fmt(entradas);
   el.totalSaidas.textContent   = fmt(saidas);
