@@ -45,6 +45,8 @@ const estado = {
   mesesArquivados:      [],
   gruposArquivados:     false,
   gruposSelecionados:   new Set(),
+  notas:                [],
+  notaEditandoId:       null,
   lancamentosSelecionados: new Set(),
   lancamentosArquivados: false,
   buscaMeses:           '',
@@ -85,6 +87,14 @@ const el = {
   btnVerMais:      document.getElementById('btn-ver-mais'),
   acoesGruposSelecionados: document.getElementById('acoes-grupos-selecionados'),
   contadorGruposSelecionados: document.getElementById('contador-grupos-selecionados'),
+  painelNotas:       document.getElementById('painel-notas'),
+  formNota:          document.getElementById('form-nota'),
+  tituloNota:        document.getElementById('titulo-nota'),
+  textoNota:         document.getElementById('texto-nota'),
+  erroNotas:         document.getElementById('erro-notas'),
+  listaNotas:        document.getElementById('lista-notas'),
+  btnSalvarNota:     document.getElementById('btn-salvar-nota'),
+  btnCancelarNota:   document.getElementById('btn-cancelar-nota'),
   acoesLancamentosSelecionados: document.getElementById('acoes-lancamentos-selecionados'),
   contadorLancamentosSelecionados: document.getElementById('contador-lancamentos-selecionados'),
   tituloMesAtual:  document.getElementById('titulo-mes-atual'),
@@ -696,11 +706,8 @@ window.aplicarAcaoGrupos = async function(acao) {
 window.alternarGruposArquivados = async function(arquivados) {
   estado.gruposArquivados = arquivados;
   estado.gruposSelecionados.clear();
+  selecionarAbaGrupos(arquivados ? 'arquivados' : 'ativos');
   atualizarAcoesGruposSelecionados();
-  document.getElementById('btn-grupos-ativos').classList.toggle('aba-grupos--ativa', !arquivados);
-  document.getElementById('btn-grupos-ativos').setAttribute('aria-pressed', String(!arquivados));
-  document.getElementById('btn-grupos-arquivados').classList.toggle('aba-grupos--ativa', arquivados);
-  document.getElementById('btn-grupos-arquivados').setAttribute('aria-pressed', String(arquivados));
 
   if (arquivados) {
     try {
@@ -717,6 +724,135 @@ window.alternarGruposArquivados = async function(arquivados) {
   }
   renderizarBotaoVerMais();
   renderizarGridMeses();
+};
+
+function selecionarAbaGrupos(aba) {
+  const notasVisiveis = aba === 'notas';
+  document.getElementById('btn-grupos-ativos').classList.toggle('aba-grupos--ativa', aba === 'ativos');
+  document.getElementById('btn-grupos-ativos').setAttribute('aria-pressed', String(aba === 'ativos'));
+  document.getElementById('btn-grupos-arquivados').classList.toggle('aba-grupos--ativa', aba === 'arquivados');
+  document.getElementById('btn-grupos-arquivados').setAttribute('aria-pressed', String(aba === 'arquivados'));
+  document.getElementById('btn-grupos-notas').classList.toggle('aba-grupos--ativa', notasVisiveis);
+  document.getElementById('btn-grupos-notas').setAttribute('aria-pressed', String(notasVisiveis));
+  el.buscaMeses.closest('.barra-pesquisa').hidden = notasVisiveis;
+  el.gridMeses.hidden = notasVisiveis;
+  el.btnVerMais.closest('.ver-mais-wrap').hidden = notasVisiveis;
+  el.painelNotas.hidden = !notasVisiveis;
+  if (notasVisiveis) {
+    estado.gruposSelecionados.clear();
+    atualizarAcoesGruposSelecionados();
+  }
+}
+
+window.abrirAbaNotas = async function() {
+  selecionarAbaGrupos('notas');
+  el.listaNotas.innerHTML = '<p class="lista-transacoes__vazia">Carregando notas...</p>';
+  try {
+    const notasRef = collection(db, 'usuarios', estado.usuarioAtual.uid, 'notas');
+    const snap = await getDocs(query(notasRef, orderBy('atualizadaEm', 'desc')));
+    estado.notas = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+    renderizarNotas();
+  } catch (erro) {
+    console.error('Não foi possível carregar as notas.', erro);
+    el.listaNotas.innerHTML = '<p class="lista-transacoes__vazia">Não foi possível carregar as notas. Tente novamente.</p>';
+  }
+};
+
+function renderizarNotas() {
+  if (estado.notas.length === 0) {
+    el.listaNotas.innerHTML = '<p class="lista-transacoes__vazia">Suas notas aparecerão aqui. ✦</p>';
+    return;
+  }
+  el.listaNotas.innerHTML = estado.notas.map(nota => {
+    const data = dataDaTransacao(nota.atualizadaEm || nota.criadaEm);
+    return `
+      <article class="nota-card">
+        <div class="nota-card__cabecalho">
+          <div class="nota-card__titulo">${escaparHtml(nota.titulo || 'Nota')}</div>
+          ${data ? `<time class="nota-card__data">${data.toLocaleDateString('pt-BR')}</time>` : ''}
+        </div>
+        <p class="nota-card__texto">${escaparHtml(nota.texto || '')}</p>
+        <details class="menu-acoes menu-acoes--nota">
+          <summary aria-label="Opções da nota ${escaparHtml(nota.titulo || 'Nota')}" title="Opções">⋮</summary>
+          <div class="menu-acoes__opcoes">
+            <button type="button" onclick="editarNota('${nota.id}')">Editar</button>
+            <button class="menu-acoes__perigo" type="button" onclick="excluirNota('${nota.id}')">Excluir</button>
+          </div>
+        </details>
+      </article>`;
+  }).join('');
+}
+
+el.formNota.addEventListener('submit', async event => {
+  event.preventDefault();
+  const titulo = el.tituloNota.value.trim();
+  const texto = el.textoNota.value.trim();
+  el.erroNotas.textContent = '';
+  if (!titulo && !texto) {
+    el.erroNotas.textContent = 'Escreva um título ou uma nota antes de salvar.';
+    return;
+  }
+  el.btnSalvarNota.disabled = true;
+  el.btnSalvarNota.textContent = 'Salvando...';
+  const uid = estado.usuarioAtual.uid;
+  const dados = { titulo, texto, atualizadaEm: serverTimestamp() };
+  try {
+    if (estado.notaEditandoId) {
+      await updateDoc(doc(db, 'usuarios', uid, 'notas', estado.notaEditandoId), dados);
+      const nota = estado.notas.find(item => item.id === estado.notaEditandoId);
+      if (nota) Object.assign(nota, dados, { atualizadaEm: new Date().toISOString() });
+    } else {
+      const referencia = await addDoc(collection(db, 'usuarios', uid, 'notas'), {
+        ...dados,
+        criadaEm: serverTimestamp(),
+      });
+      estado.notas.unshift({ id: referencia.id, ...dados, atualizadaEm: new Date().toISOString(), criadaEm: new Date().toISOString() });
+    }
+    estado.notas.sort((a, b) =>
+      (dataDaTransacao(b.atualizadaEm)?.getTime() || 0) - (dataDaTransacao(a.atualizadaEm)?.getTime() || 0)
+    );
+    cancelarEdicaoNota();
+    renderizarNotas();
+  } catch (erro) {
+    console.error('Não foi possível salvar a nota.', erro);
+    el.erroNotas.textContent = 'Não foi possível salvar a nota. Verifique a conexão e tente novamente.';
+  } finally {
+    el.btnSalvarNota.disabled = false;
+    el.btnSalvarNota.textContent = estado.notaEditandoId ? 'Salvar alterações' : 'Salvar nota';
+  }
+});
+
+window.editarNota = function(notaId) {
+  const nota = estado.notas.find(item => item.id === notaId);
+  if (!nota) return;
+  estado.notaEditandoId = notaId;
+  el.tituloNota.value = nota.titulo || '';
+  el.textoNota.value = nota.texto || '';
+  el.erroNotas.textContent = '';
+  el.btnSalvarNota.textContent = 'Salvar alterações';
+  el.btnCancelarNota.hidden = false;
+  el.tituloNota.focus();
+};
+
+window.cancelarEdicaoNota = function() {
+  estado.notaEditandoId = null;
+  el.formNota.reset();
+  el.erroNotas.textContent = '';
+  el.btnSalvarNota.textContent = 'Salvar nota';
+  el.btnCancelarNota.hidden = true;
+};
+
+window.excluirNota = async function(notaId) {
+  if (!confirm('Excluir esta nota?')) return;
+  try {
+    await deleteDoc(doc(db, 'usuarios', estado.usuarioAtual.uid, 'notas', notaId));
+    estado.notas = estado.notas.filter(nota => nota.id !== notaId);
+    if (estado.notaEditandoId === notaId) cancelarEdicaoNota();
+    renderizarNotas();
+  } catch (erro) {
+    console.error('Não foi possível excluir a nota.', erro);
+    alert('Não foi possível excluir a nota. Verifique a conexão e tente novamente.');
+  }
 };
 
 window.alternarArquivamentoMes = async function(event, mesId, arquivar) {

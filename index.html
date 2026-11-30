@@ -86,6 +86,7 @@
           <div class="abas-grupos" role="group" aria-label="Exibir grupos">
             <button class="aba-grupos aba-grupos--ativa" id="btn-grupos-ativos" type="button" aria-pressed="true" onclick="alternarGruposArquivados(false)">Ativos</button>
             <button class="aba-grupos" id="btn-grupos-arquivados" type="button" aria-pressed="false" onclick="alternarGruposArquivados(true)">Arquivados</button>
+            <button class="aba-grupos" id="btn-grupos-notas" type="button" aria-pressed="false" onclick="abrirAbaNotas()">Notas</button>
           </div>
           <div class="acoes-selecao" id="acoes-grupos-selecionados" hidden>
             <span id="contador-grupos-selecionados"></span>
@@ -103,6 +104,26 @@
           </div>
           <div class="ver-mais-wrap">
             <button class="botao-ver-mais" id="btn-ver-mais" onclick="carregarMaisMeses()" style="display:none">Ver mais grupos ↓</button>
+          </div>
+          <div class="notas-conteudo" id="painel-notas" hidden>
+            <form class="formulario formulario--nota" id="form-nota" novalidate>
+              <div class="formulario__grupo">
+                <label class="formulario__label" for="titulo-nota">Título</label>
+                <input class="formulario__input" type="text" id="titulo-nota" maxlength="120" placeholder="Ex: Planejamento do mês" autocomplete="off" />
+              </div>
+              <div class="formulario__grupo">
+                <label class="formulario__label" for="texto-nota">Nota ou observação</label>
+                <textarea class="formulario__input campo-nota" id="texto-nota" rows="4" maxlength="5000" placeholder="Escreva sua nota ou observação..."></textarea>
+              </div>
+              <p class="nota__erro" id="erro-notas" role="alert"></p>
+              <div class="nota__botoes">
+                <button class="botao-primario botao-primario--sm" type="submit" id="btn-salvar-nota">Salvar nota</button>
+                <button class="botao-secundario botao-secundario--sm" type="button" id="btn-cancelar-nota" onclick="cancelarEdicaoNota()" hidden>Cancelar edição</button>
+              </div>
+            </form>
+            <div class="lista-notas" id="lista-notas">
+              <p class="lista-transacoes__vazia">Suas notas aparecerão aqui. ✦</p>
+            </div>
           </div>
         </section>
       </main>

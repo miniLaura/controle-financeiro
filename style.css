@@ -224,6 +224,21 @@ input, button { font-family: inherit; }
 .abas-grupos { display: flex; gap: var(--espaco-xs); margin-bottom: var(--espaco-md); }
 .aba-grupos { background: none; border: 1px solid var(--cor-borda); border-radius: var(--raio-sm); padding: 6px 12px; color: var(--cor-texto-suave); font-size: 0.8rem; cursor: pointer; }
 .aba-grupos--ativa { border-color: var(--cor-acento); color: var(--cor-acento); background: var(--cor-acento-suave); }
+.notas-conteudo[hidden],
+.barra-pesquisa[hidden],
+.grid-meses[hidden],
+.ver-mais-wrap[hidden] { display: none !important; }
+.formulario--nota { margin-bottom: var(--espaco-lg); padding: var(--espaco-md); background: var(--cor-superficie); border: 1px solid var(--cor-borda); border-radius: var(--raio-md); }
+.campo-nota { min-height: 110px; resize: vertical; font-family: var(--fonte-principal); line-height: 1.5; }
+.nota__erro { min-height: 1rem; color: var(--cor-saida); font-size: 0.8rem; }
+.nota__botoes { display: flex; gap: var(--espaco-sm); }
+.lista-notas { display: grid; gap: var(--espaco-sm); }
+.nota-card { position: relative; padding: var(--espaco-md); padding-right: 52px; background: var(--cor-superficie); border: 1px solid var(--cor-borda); border-radius: var(--raio-md); }
+.nota-card__cabecalho { display: flex; align-items: baseline; justify-content: space-between; gap: var(--espaco-sm); margin-bottom: var(--espaco-sm); }
+.nota-card__titulo { font-size: 0.95rem; font-weight: 600; overflow-wrap: anywhere; }
+.nota-card__data { flex: 0 0 auto; color: var(--cor-texto-suave); font-size: 0.72rem; }
+.nota-card__texto { color: var(--cor-texto-suave); font-size: 0.85rem; line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere; }
+.menu-acoes--nota { top: var(--espaco-sm); right: var(--espaco-sm); }
 .modal__body--logs { padding: 0; max-height: 60vh; overflow-y: auto; }
 .lista-logs { display: flex; flex-direction: column; }
 .log-item { display: flex; align-items: flex-start; gap: 14px; padding: 14px var(--espaco-lg); border-bottom: 1px solid var(--cor-borda); transition: background 0.15s; }
