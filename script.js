@@ -34,6 +34,7 @@ const estado = {
   transacoes:           [],
   mesesCarregados:      [],
   ultimoDocMes:         null,
+  temMaisMeses:         false,
   totalMesesCarregados: 0,
   unsubTransacoes:      null,
   unsubMeses:           null,
@@ -41,6 +42,8 @@ const estado = {
   transacaoAbatendo:    null,
   transacaoEditando:    null,
   mesesDisponiveis:     [],
+  mesesArquivados:      [],
+  gruposArquivados:     false,
   buscaMeses:           '',
   mesesResultadosBusca: null,
   logsPagina:           [],
@@ -462,7 +465,9 @@ async function migrarMesesSemTimestamp(uid, docs) {
 function escutarMeses(uid) {
   if (estado.unsubMeses) estado.unsubMeses();
   estado.mesesCarregados      = [];
+  estado.mesesArquivados      = [];
   estado.ultimoDocMes         = null;
+  estado.temMaisMeses         = false;
   estado.totalMesesCarregados = 0;
 
   getDocs(colMeses(uid)).then(async (snapTodos) => {
@@ -471,7 +476,7 @@ function escutarMeses(uid) {
     estado.unsubMeses = onSnapshot(q, (snapshot) => {
       estado.mesesCarregados  = snapshot.docs.map(d => ({ id: d.id, ...d.data() }));
       estado.ultimoDocMes     = snapshot.docs[snapshot.docs.length - 1] || null;
-      estado.mesesDisponiveis = [...estado.mesesCarregados];
+      estado.mesesDisponiveis = estado.mesesCarregados.filter(mes => mes.arquivado !== true);
       if (estado.mesesResultadosBusca) {
         const mesesAtuais = new Map(estado.mesesCarregados.map(mes => [mes.id, mes]));
         estado.mesesResultadosBusca = estado.mesesResultadosBusca.map(mes => mesesAtuais.get(mes.id) || mes);
@@ -491,14 +496,19 @@ window.carregarMaisMeses = async function() {
   const novosMeses = snap.docs.map(d => ({ id: d.id, ...d.data() }));
   estado.mesesCarregados  = [...estado.mesesCarregados, ...novosMeses];
   estado.ultimoDocMes     = snap.docs[snap.docs.length - 1] || null;
-  estado.mesesDisponiveis = [...estado.mesesCarregados];
+  estado.mesesDisponiveis = estado.mesesCarregados.filter(mes => mes.arquivado !== true);
   renderizarGridMeses();
   atualizarBotaoVerMais(snap.docs.length);
   setCarregando('btn-ver-mais', false, 'Ver mais');
 };
 
 function atualizarBotaoVerMais(qtdRetornada) {
-  el.btnVerMais.style.display = !estado.buscaMeses.trim() && qtdRetornada >= MESES_POR_PAGINA ? 'block' : 'none';
+  estado.temMaisMeses = qtdRetornada >= MESES_POR_PAGINA;
+  renderizarBotaoVerMais();
+}
+
+function renderizarBotaoVerMais() {
+  el.btnVerMais.style.display = !estado.gruposArquivados && !estado.buscaMeses.trim() && estado.temMaisMeses ? 'block' : 'none';
 }
 
 const cacheTotais = {};
@@ -558,6 +568,9 @@ function htmlCardMes(mes, totais) {
         <span style="color:var(--cor-saida)">${fmt(saidas)}</span>
       </div>
       <div class="card-mes__saldo">${fmt(saldo)}</div>
+      <button class="card-mes__arquivar" onclick="alternarArquivamentoMes(event,'${mes.id}',${!mes.arquivado})">
+        ${mes.arquivado ? 'Restaurar grupo' : 'Arquivar grupo'}
+      </button>
       <button class="card-mes__editar" onclick="editarMes(event,'${mes.id}')" title="Editar nome do mês" aria-label="Editar nome do mês">✎</button>
       <button class="card-mes__remover" onclick="removerMes(event,'${mes.id}')" title="Remover mês">✕</button>
     </div>
@@ -571,18 +584,26 @@ function renderizarGridMeses() {
   estado.mesesCarregados.forEach(mes => escutarTotaisMes(uid, mes.id));
 
   const termo = estado.buscaMeses.trim().toLocaleLowerCase('pt-BR');
-  const meses = estado.mesesResultadosBusca || estado.mesesCarregados;
+  const meses = estado.mesesResultadosBusca
+    || (estado.gruposArquivados ? estado.mesesArquivados : estado.mesesCarregados);
   const filtrados = meses.filter(mes =>
-    String(mes.nome || '').toLocaleLowerCase('pt-BR').includes(termo)
+    (mes.arquivado === true) === estado.gruposArquivados
+      && String(mes.nome || '').toLocaleLowerCase('pt-BR').includes(termo)
   );
 
   if (meses.length === 0 && !termo) {
-    el.gridMeses.innerHTML = '<p class="lista-transacoes__vazia">Nenhum grupo criado ainda. Adicione um acima. ✦</p>';
+    el.gridMeses.innerHTML = estado.gruposArquivados
+      ? '<p class="lista-transacoes__vazia">Nenhum grupo arquivado. ✦</p>'
+      : '<p class="lista-transacoes__vazia">Nenhum grupo criado ainda. Adicione um acima. ✦</p>';
     return;
   }
 
   if (filtrados.length === 0) {
-    el.gridMeses.innerHTML = '<p class="lista-transacoes__vazia">Nenhum grupo encontrado com essa pesquisa. ✦</p>';
+    el.gridMeses.innerHTML = termo
+      ? '<p class="lista-transacoes__vazia">Nenhum grupo encontrado com essa pesquisa. ✦</p>'
+      : estado.gruposArquivados
+        ? '<p class="lista-transacoes__vazia">Nenhum grupo arquivado. ✦</p>'
+        : '<p class="lista-transacoes__vazia">Nenhum grupo ativo nesta página. ✦</p>';
     return;
   }
 
@@ -591,6 +612,57 @@ function renderizarGridMeses() {
     return htmlCardMes(mes, totais);
   }).join('');
 }
+
+window.alternarGruposArquivados = async function(arquivados) {
+  estado.gruposArquivados = arquivados;
+  document.getElementById('btn-grupos-ativos').classList.toggle('aba-grupos--ativa', !arquivados);
+  document.getElementById('btn-grupos-ativos').setAttribute('aria-pressed', String(!arquivados));
+  document.getElementById('btn-grupos-arquivados').classList.toggle('aba-grupos--ativa', arquivados);
+  document.getElementById('btn-grupos-arquivados').setAttribute('aria-pressed', String(arquivados));
+
+  if (arquivados) {
+    try {
+      const snap = await getDocs(colMeses(estado.usuarioAtual.uid));
+      estado.mesesArquivados = snap.docs
+        .map(d => ({ id: d.id, ...d.data() }))
+        .filter(mes => mes.arquivado === true);
+      estado.mesesArquivados.forEach(mes => escutarTotaisMes(estado.usuarioAtual.uid, mes.id));
+    } catch (erro) {
+      console.error('Não foi possível carregar os grupos arquivados.', erro);
+      el.gridMeses.innerHTML = '<p class="lista-transacoes__vazia">Não foi possível carregar os grupos arquivados. Tente novamente.</p>';
+      return;
+    }
+  }
+  renderizarBotaoVerMais();
+  renderizarGridMeses();
+};
+
+window.alternarArquivamentoMes = async function(event, mesId, arquivar) {
+  event.stopPropagation();
+  const uid = estado.usuarioAtual.uid;
+  const mes = estado.mesesCarregados.find(item => item.id === mesId)
+    || estado.mesesArquivados.find(item => item.id === mesId)
+    || estado.mesesResultadosBusca?.find(item => item.id === mesId);
+  if (!mes) return;
+
+  await updateDoc(docMes(uid, mesId), {
+    arquivado: arquivar,
+    ultimaEdicao: serverTimestamp(),
+  });
+  mes.arquivado = arquivar;
+  if (estado.mesesResultadosBusca) {
+    const resultado = estado.mesesResultadosBusca.find(item => item.id === mesId);
+    if (resultado) resultado.arquivado = arquivar;
+  }
+  if (arquivar) {
+    if (!estado.mesesArquivados.some(item => item.id === mesId)) estado.mesesArquivados.push(mes);
+  } else {
+    estado.mesesArquivados = estado.mesesArquivados.filter(item => item.id !== mesId);
+  }
+  estado.mesesDisponiveis = estado.mesesDisponiveis.filter(item => item.id !== mesId);
+  if (!arquivar) estado.mesesDisponiveis.push(mes);
+  renderizarGridMeses();
+};
 
 let timerBuscaMeses = null;
 let requisicaoBuscaMeses = 0;
@@ -603,7 +675,7 @@ el.buscaMeses.addEventListener('input', () => {
   if (!termo) {
     estado.mesesResultadosBusca = null;
     renderizarGridMeses();
-    atualizarBotaoVerMais(estado.mesesCarregados.length);
+    renderizarBotaoVerMais();
     return;
   }
   el.btnVerMais.style.display = 'none';

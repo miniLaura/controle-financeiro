@@ -121,6 +121,8 @@ input, button { font-family: inherit; }
 .card-mes__linha { display: flex; justify-content: space-between; font-size: 0.8rem; color: var(--cor-texto-suave); }
 .card-mes__linha span:last-child { font-weight: 600; }
 .card-mes__saldo { font-size: 1.1rem; font-weight: 700; margin-top: 4px; }
+.card-mes__arquivar { background: none; border: 1px solid var(--cor-borda); border-radius: var(--raio-sm); padding: 6px 10px; color: var(--cor-texto-suave); font-size: 0.75rem; cursor: pointer; transition: all 0.2s; }
+.card-mes__arquivar:hover { border-color: var(--cor-acento); color: var(--cor-acento); }
 .card-mes--positivo .card-mes__saldo { color: var(--cor-entrada); }
 .card-mes--atencao  .card-mes__saldo { color: var(--cor-alerta); }
 .card-mes--critico  .card-mes__saldo { color: var(--cor-saida); }
@@ -209,6 +211,9 @@ input, button { font-family: inherit; }
 .secao__titulo-wrap .secao__titulo { margin-bottom: 0; flex: 1; }
 .botao-historico { background: none; border: 1px solid var(--cor-borda); color: var(--cor-texto-suave); border-radius: var(--raio-sm); padding: 5px 12px; font-size: 0.78rem; font-weight: 500; cursor: pointer; transition: all 0.2s; font-family: var(--fonte-principal); white-space: nowrap; }
 .botao-historico:hover { border-color: var(--cor-acento); color: var(--cor-acento); }
+.abas-grupos { display: flex; gap: var(--espaco-xs); margin-bottom: var(--espaco-md); }
+.aba-grupos { background: none; border: 1px solid var(--cor-borda); border-radius: var(--raio-sm); padding: 6px 12px; color: var(--cor-texto-suave); font-size: 0.8rem; cursor: pointer; }
+.aba-grupos--ativa { border-color: var(--cor-acento); color: var(--cor-acento); background: var(--cor-acento-suave); }
 .modal__body--logs { padding: 0; max-height: 60vh; overflow-y: auto; }
 .lista-logs { display: flex; flex-direction: column; }
 .log-item { display: flex; align-items: flex-start; gap: 14px; padding: 14px var(--espaco-lg); border-bottom: 1px solid var(--cor-borda); transition: background 0.15s; }

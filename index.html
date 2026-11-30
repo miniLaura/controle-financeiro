@@ -83,6 +83,10 @@
             <h2 class="secao__titulo">Seus grupos</h2>
             <button class="botao-historico" onclick="abrirHistoricoAtividades(true)">⊙ Histórico geral</button>
           </div>
+          <div class="abas-grupos" role="group" aria-label="Exibir grupos">
+            <button class="aba-grupos aba-grupos--ativa" id="btn-grupos-ativos" type="button" aria-pressed="true" onclick="alternarGruposArquivados(false)">Ativos</button>
+            <button class="aba-grupos" id="btn-grupos-arquivados" type="button" aria-pressed="false" onclick="alternarGruposArquivados(true)">Arquivados</button>
+          </div>
           <div class="barra-pesquisa">
             <label class="sr-only" for="busca-meses">Pesquisar grupos</label>
             <input class="formulario__input" type="search" id="busca-meses" placeholder="⌕ Pesquisar grupos..." autocomplete="off" />
