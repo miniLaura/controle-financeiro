@@ -26,6 +26,7 @@ const auth = getAuth(app);
 const db   = getFirestore(app);
 
 const MESES_POR_PAGINA = 12;
+let requisicaoMeses = 0;
 
 const estado = {
   usuarioAtual:         null,
@@ -445,6 +446,7 @@ window.sair = async function() {
 };
 
 function cancelarTodosListeners() {
+  requisicaoMeses++;
   if (estado.unsubTransacoes) { estado.unsubTransacoes(); estado.unsubTransacoes = null; }
   if (estado.unsubMeses)      { estado.unsubMeses();      estado.unsubMeses = null; }
   Object.values(estado.unsubListenersMeses).forEach(fn => fn());
@@ -481,6 +483,7 @@ async function migrarMesesSemTimestamp(uid, docs) {
 }
 
 function escutarMeses(uid) {
+  const sessao = ++requisicaoMeses;
   if (estado.unsubMeses) estado.unsubMeses();
   estado.mesesCarregados      = [];
   estado.mesesArquivados      = [];
@@ -491,35 +494,83 @@ function escutarMeses(uid) {
   estado.totalMesesCarregados = 0;
 
   getDocs(colMeses(uid)).then(async (snapTodos) => {
+    if (sessao !== requisicaoMeses) return;
     await migrarMesesSemTimestamp(uid, snapTodos.docs);
+    if (sessao !== requisicaoMeses) return;
     const q = query(colMeses(uid), orderBy('ultimaEdicao', 'desc'), limit(MESES_POR_PAGINA));
-    estado.unsubMeses = onSnapshot(q, (snapshot) => {
-      estado.mesesCarregados  = snapshot.docs.map(d => ({ id: d.id, ...d.data() }));
-      estado.ultimoDocMes     = snapshot.docs[snapshot.docs.length - 1] || null;
+    estado.unsubMeses = onSnapshot(q, async (snapshot) => {
+      const requisicao = ++requisicaoMeses;
+      const resultado = await completarPaginaMeses(uid, snapshot.docs, requisicao);
+      if (!resultado || requisicao !== requisicaoMeses) return;
+      estado.mesesCarregados  = resultado.docs.map(d => ({ id: d.id, ...d.data() }));
+      estado.ultimoDocMes     = resultado.docs[resultado.docs.length - 1] || null;
       estado.mesesDisponiveis = estado.mesesCarregados.filter(mes => mes.arquivado !== true);
       if (estado.mesesResultadosBusca) {
         const mesesAtuais = new Map(estado.mesesCarregados.map(mes => [mes.id, mes]));
         estado.mesesResultadosBusca = estado.mesesResultadosBusca.map(mes => mesesAtuais.get(mes.id) || mes);
       }
       renderizarGridMeses();
-      atualizarBotaoVerMais(snapshot.docs.length);
+      atualizarBotaoVerMais(resultado.qtdUltimaPagina);
     });
+  }).catch(erro => {
+    if (sessao !== requisicaoMeses) return;
+    console.error('Não foi possível carregar os grupos.', erro);
+    el.gridMeses.innerHTML = '<p class="lista-transacoes__vazia">Não foi possível carregar os grupos. Tente novamente.</p>';
   });
+}
+
+async function completarPaginaMeses(uid, documentosIniciais, requisicao) {
+  const docs = [...documentosIniciais];
+  let qtdUltimaPagina = documentosIniciais.length;
+  let cursor = documentosIniciais[documentosIniciais.length - 1] || null;
+  let ativos = docs.filter(d => d.data().arquivado !== true).length;
+
+  while (ativos < MESES_POR_PAGINA && qtdUltimaPagina === MESES_POR_PAGINA && cursor) {
+    const q = query(
+      colMeses(uid),
+      orderBy('ultimaEdicao', 'desc'),
+      limit(MESES_POR_PAGINA),
+      startAfter(cursor)
+    );
+    const snapshot = await getDocs(q);
+    if (requisicao !== requisicaoMeses) return null;
+    qtdUltimaPagina = snapshot.docs.length;
+    if (qtdUltimaPagina === 0) break;
+    docs.push(...snapshot.docs);
+    ativos += snapshot.docs.filter(d => d.data().arquivado !== true).length;
+    cursor = snapshot.docs[snapshot.docs.length - 1];
+  }
+
+  return { docs, qtdUltimaPagina };
 }
 
 window.carregarMaisMeses = async function() {
   if (!estado.ultimoDocMes) return;
   const uid = estado.usuarioAtual.uid;
+  const sessao = requisicaoMeses;
   setCarregando('btn-ver-mais', true, 'Ver mais');
-  const q = query(colMeses(uid), orderBy('ultimaEdicao', 'desc'), limit(MESES_POR_PAGINA), startAfter(estado.ultimoDocMes));
-  const snap = await getDocs(q);
-  const novosMeses = snap.docs.map(d => ({ id: d.id, ...d.data() }));
-  estado.mesesCarregados  = [...estado.mesesCarregados, ...novosMeses];
-  estado.ultimoDocMes     = snap.docs[snap.docs.length - 1] || null;
-  estado.mesesDisponiveis = estado.mesesCarregados.filter(mes => mes.arquivado !== true);
-  renderizarGridMeses();
-  atualizarBotaoVerMais(snap.docs.length);
-  setCarregando('btn-ver-mais', false, 'Ver mais');
+  try {
+    const q = query(colMeses(uid), orderBy('ultimaEdicao', 'desc'), limit(MESES_POR_PAGINA), startAfter(estado.ultimoDocMes));
+    const snap = await getDocs(q);
+    if (sessao !== requisicaoMeses) return;
+    const requisicao = ++requisicaoMeses;
+    const resultado = await completarPaginaMeses(uid, snap.docs, requisicao);
+    if (!resultado || requisicao !== requisicaoMeses) return;
+    const idsCarregados = new Set(estado.mesesCarregados.map(mes => mes.id));
+    const novosMeses = resultado.docs
+      .filter(d => !idsCarregados.has(d.id))
+      .map(d => ({ id: d.id, ...d.data() }));
+    estado.mesesCarregados  = [...estado.mesesCarregados, ...novosMeses];
+    estado.ultimoDocMes     = resultado.docs[resultado.docs.length - 1] || estado.ultimoDocMes;
+    estado.mesesDisponiveis = estado.mesesCarregados.filter(mes => mes.arquivado !== true);
+    renderizarGridMeses();
+    atualizarBotaoVerMais(resultado.qtdUltimaPagina);
+  } catch (erro) {
+    console.error('Não foi possível carregar mais grupos.', erro);
+    alert('Não foi possível carregar mais grupos. Verifique a conexão e tente novamente.');
+  } finally {
+    setCarregando('btn-ver-mais', false, 'Ver mais');
+  }
 };
 
 function atualizarBotaoVerMais(qtdRetornada) {
