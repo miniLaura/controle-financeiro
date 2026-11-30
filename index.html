@@ -106,21 +106,10 @@
             <button class="botao-ver-mais" id="btn-ver-mais" onclick="carregarMaisMeses()" style="display:none">Ver mais grupos ↓</button>
           </div>
           <div class="notas-conteudo" id="painel-notas" hidden>
-            <form class="formulario formulario--nota" id="form-nota" novalidate>
-              <div class="formulario__grupo">
-                <label class="formulario__label" for="titulo-nota">Título</label>
-                <input class="formulario__input" type="text" id="titulo-nota" maxlength="120" placeholder="Ex: Planejamento do mês" autocomplete="off" />
-              </div>
-              <div class="formulario__grupo">
-                <label class="formulario__label" for="texto-nota">Nota ou observação</label>
-                <textarea class="formulario__input campo-nota" id="texto-nota" rows="4" maxlength="5000" placeholder="Escreva sua nota ou observação..."></textarea>
-              </div>
-              <p class="nota__erro" id="erro-notas" role="alert"></p>
-              <div class="nota__botoes">
-                <button class="botao-primario botao-primario--sm" type="submit" id="btn-salvar-nota">Salvar nota</button>
-                <button class="botao-secundario botao-secundario--sm" type="button" id="btn-cancelar-nota" onclick="cancelarEdicaoNota()" hidden>Cancelar edição</button>
-              </div>
-            </form>
+            <div class="notas-cabecalho">
+              <p class="notas-descricao">Anotações e observações salvas na sua conta.</p>
+              <button class="botao-primario botao-primario--sm" type="button" onclick="abrirModalNota()">+ Nova nota</button>
+            </div>
             <div class="lista-notas" id="lista-notas">
               <p class="lista-transacoes__vazia">Suas notas aparecerão aqui. ✦</p>
             </div>
@@ -128,6 +117,30 @@
         </section>
       </main>
       <footer class="rodape"><p>by Laura — tentando não falir desde 2024 💅</p></footer>
+    </div>
+
+    <div class="modal-overlay modal-overlay--escondida" id="modal-nota">
+      <form class="modal modal--nota formulario" id="form-nota" novalidate>
+        <div class="modal__header">
+          <h3 class="modal__titulo" id="titulo-modal-nota">Nova nota</h3>
+          <button class="modal__fechar" type="button" aria-label="Fechar" onclick="cancelarEdicaoNota()">✕</button>
+        </div>
+        <div class="modal__body">
+          <div class="formulario__grupo">
+            <label class="formulario__label" for="titulo-nota">Título</label>
+            <input class="formulario__input" type="text" id="titulo-nota" maxlength="120" placeholder="Ex: Planejamento do mês" autocomplete="off" />
+          </div>
+          <div class="formulario__grupo">
+            <label class="formulario__label" for="texto-nota">Nota ou observação</label>
+            <textarea class="formulario__input campo-nota" id="texto-nota" rows="5" maxlength="5000" placeholder="Escreva sua nota ou observação..."></textarea>
+          </div>
+          <p class="nota__erro" id="erro-notas" role="alert"></p>
+        </div>
+        <div class="modal__footer">
+          <button class="botao-secundario" type="button" onclick="cancelarEdicaoNota()">Cancelar</button>
+          <button class="botao-primario" type="submit" id="btn-salvar-nota">Salvar nota</button>
+        </div>
+      </form>
     </div>
 
     <div class="tela tela--escondida" id="tela-lancamentos">

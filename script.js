@@ -88,13 +88,14 @@ const el = {
   acoesGruposSelecionados: document.getElementById('acoes-grupos-selecionados'),
   contadorGruposSelecionados: document.getElementById('contador-grupos-selecionados'),
   painelNotas:       document.getElementById('painel-notas'),
+  modalNota:         document.getElementById('modal-nota'),
+  tituloModalNota:   document.getElementById('titulo-modal-nota'),
   formNota:          document.getElementById('form-nota'),
   tituloNota:        document.getElementById('titulo-nota'),
   textoNota:         document.getElementById('texto-nota'),
   erroNotas:         document.getElementById('erro-notas'),
   listaNotas:        document.getElementById('lista-notas'),
   btnSalvarNota:     document.getElementById('btn-salvar-nota'),
-  btnCancelarNota:   document.getElementById('btn-cancelar-nota'),
   acoesLancamentosSelecionados: document.getElementById('acoes-lancamentos-selecionados'),
   contadorLancamentosSelecionados: document.getElementById('contador-lancamentos-selecionados'),
   tituloMesAtual:  document.getElementById('titulo-mes-atual'),
@@ -746,6 +747,7 @@ function selecionarAbaGrupos(aba) {
 
 window.abrirAbaNotas = async function() {
   selecionarAbaGrupos('notas');
+  window.abrirModalNota();
   el.listaNotas.innerHTML = '<p class="lista-transacoes__vazia">Carregando notas...</p>';
   try {
     const notasRef = collection(db, 'usuarios', estado.usuarioAtual.uid, 'notas');
@@ -756,6 +758,16 @@ window.abrirAbaNotas = async function() {
     console.error('Não foi possível carregar as notas.', erro);
     el.listaNotas.innerHTML = '<p class="lista-transacoes__vazia">Não foi possível carregar as notas. Tente novamente.</p>';
   }
+};
+
+window.abrirModalNota = function() {
+  estado.notaEditandoId = null;
+  el.formNota.reset();
+  el.erroNotas.textContent = '';
+  el.tituloModalNota.textContent = 'Nova nota';
+  el.btnSalvarNota.textContent = 'Salvar nota';
+  el.modalNota.classList.remove('modal-overlay--escondida');
+  setTimeout(() => el.tituloNota.focus(), 50);
 };
 
 function renderizarNotas() {
@@ -829,8 +841,9 @@ window.editarNota = function(notaId) {
   el.tituloNota.value = nota.titulo || '';
   el.textoNota.value = nota.texto || '';
   el.erroNotas.textContent = '';
+  el.tituloModalNota.textContent = 'Editar nota';
   el.btnSalvarNota.textContent = 'Salvar alterações';
-  el.btnCancelarNota.hidden = false;
+  el.modalNota.classList.remove('modal-overlay--escondida');
   el.tituloNota.focus();
 };
 
@@ -838,8 +851,9 @@ window.cancelarEdicaoNota = function() {
   estado.notaEditandoId = null;
   el.formNota.reset();
   el.erroNotas.textContent = '';
+  el.tituloModalNota.textContent = 'Nova nota';
   el.btnSalvarNota.textContent = 'Salvar nota';
-  el.btnCancelarNota.hidden = true;
+  el.modalNota.classList.add('modal-overlay--escondida');
 };
 
 window.excluirNota = async function(notaId) {
